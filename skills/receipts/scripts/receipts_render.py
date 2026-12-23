@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+"""Turn a verified receipts ledger into a report.
+
+Formats:
+  md    the report in the format of references/report-format.md
+  svg   the same result as a till receipt, for a slide or a post
+
+The ledger is checked first with receipts_verify.py. If anything does not
+hold, nothing is rendered; the findings go to standard error. With
+--allow-unverified the output is rendered anyway and says so at the top.
+
+The result goes to standard output. Read-only: this script never writes or
+changes any file. Standard library only, Python 3.9+, no network access.
+
+Exit codes: 0 = rendered, 1 = ledger has findings, 2 = error.
+"""
+
+import argparse
+import os
+import re
+import sys
+from html import escape
+
+sys.dont_write_bytecode = True  # leave no __pycache__ in the skill folder
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import receipts_extract  # noqa: E402
+import receipts_verify as rv  # noqa: E402
+
+CLOSING = "Checked on %s. Sources can change; open the links before you publish."
+
+
+def cell(value):
+    """Make a string safe for one Markdown table cell."""
+    return " ".join(str(value).split()).replace("|", "\\|")
+
+
+def label(claim):
+    return claim["status"] + (" (summary only)" if rv.is_summary_only(claim) else "")
+
+
+def cite(source):
+    parts = []
+    if source.get("publisher"):
+        parts.append(source["publisher"].strip().rstrip("."))
+    parts.append('"%s"' % source["title"].strip())
+    if source.get("published"):
+        parts.append(str(source["published"]).strip())
+    return "%s, %s (retrieved %s)" % (", ".join(parts), source["url"].strip(), source["retrieved"])
+
+
+def source_cell(claim):
+    lines = []
+    for source in claim.get("sources") or []:
+        title = cell(source["title"]).replace("[", "\\[").replace("]", "\\]")
+        lines.append("[%s](<%s>), retrieved %s, %s" % (
+            title, source["url"].strip().replace("|", "%7C").replace(">", "%3E"), source["retrieved"], source["rank"]))
+    return "<br>".join(lines) or "-"
+
+
+def quote_cell(claim):
+    lines = []
+    for source in claim.get("sources") or []:
+        if source["evidence"] == "summary":
+            lines.append("no exact line: the tool returned a summary")
+        for quote in source.get("quotes") or []:
+            lines.append('"%s"' % cell(quote) + (" (not matched by script)" if source["evidence"] == "read" else ""))
+    return "<br>".join(lines) or "-"
+
+
+def claim_cell(claim):
+    """The claim as in the text; words taken from elsewhere in the text stand in brackets."""
+    context = " ... ".join(rv.context_of(claim))
+    return cell(("[%s] " % context if context else "") + claim["claim"])
+
+
+def before_after(claim, text):
+    """The whole sentence before and after the fix, or claim and fix if the text is not at hand."""
+    places = rv.locate(text, claim["claim"]) if text else []
+    if places:
+        start, end = places[0]
+        for a, b in receipts_extract.sentences(text):
+            if a <= start and end <= b:
+                fix, rest = claim["fix"].strip(), text[end:b]
+                if rest[:1] in tuple(".,;:!?") and fix.endswith(rest[:1]):
+                    fix = fix[:-1]
+                return tuple(" ".join(s.split()) for s in (text[a:b], text[a:start] + fix + rest))
+    return " ".join(claim["claim"].split()), " ".join(claim["fix"].split())
+
+
+def set_aside(ledger):
+    entries = ledger.get("set_aside") or []
+    if not entries:
+        return []
+    return ["", "## Set aside, not a claim", ""] + [
+        '- "%s": %s' % (" ".join(e.get("text", "").split()), " ".join(e.get("why", "").split())) for e in entries]
+
+
+def render_md(ledger, result, text=None):
+    claims = ledger["claims"]
+    out = ["# Receipts", "", rv.headline(ledger), ""]
+    if not claims and not result.findings:
+        out += ["No checkable claims found, so nothing was looked up. This says nothing about whether the text is right."]
+        return "\n".join(out + set_aside(ledger)) + "\n"
+    if result.findings:
+        out += ["**NOT VERIFIED: %d findings by receipts_verify.py. Do not rely on this report.**" % len(result.findings), ""]
+    else:
+        out += ["Script check passed: %s." % rv.summary_line(result), ""]
+    summary_only = sum(1 for c in claims if rv.is_summary_only(c))
+    if summary_only:
+        out += ["%d of these rest on a summary of the page, not on its text. Open the link and check the line yourself."
+                % summary_only, ""]
+    if any(s["rank"] == "secondary" for c in claims for s in c.get("sources") or []) and any(
+            c.get("sources") and all(s["rank"] == "secondary" for s in c["sources"]) for c in claims):
+        ids = ["#%d" % c["id"] for c in claims
+               if c.get("sources") and all(s["rank"] == "secondary" for s in c["sources"])]
+        out += ["Only a secondary source was found for %s." % ", ".join(ids), ""]
+    out += ["| # | claim | status | source | exact line from source | suggested fix |", "|---|---|---|---|---|---|"]
+    for claim in claims:
+        out.append("| %s | %s | %s | %s | %s | %s |" % (
+            claim["id"], claim_cell(claim), label(claim), source_cell(claim), quote_cell(claim),
+            cell(claim.get("fix") or "-")))
+    changed = [c for c in claims if c["status"] in ("differs", "outdated")]
+    if changed:
+        out += ["", "## Before / After"]
+        for claim in changed:
+            before, after = before_after(claim, text)
+            out += ["", "**#%d, %s**" % (claim["id"], label(claim)), "",
+                    "- Before: %s" % before,
+                    "- After: %s" % after,
+                    "- Why: %s" % " ".join(claim["reason"].split())]
+            for entry in claim.get("derived") or []:
+                out.append("- Sum: %s = %s" % (entry.get("calculation"), entry.get("result")))
+    derived = [c for c in claims if c not in changed and c.get("derived")]
+    if derived:
+        out += ["", "## Sums", ""]
+        out += ["- #%d: %s = %s" % (c["id"], e.get("calculation"), e.get("result")) for c in derived for e in c["derived"]]
+    notes = ["- #%d: %s" % (c["id"], " ".join(c["reason"].split()))
+             for c in claims if c["status"] == "confirmed" and c.get("reason")]
+    notes += ["- #%d, scope: %s" % (c["id"], " ".join(c["scope_note"].split())) for c in claims if c.get("scope_note")]
+    for claim in claims:
+        for hint in claim.get("hints") or []:
+            quotes = " ".join('"%s"' % " ".join(q.split()) for q in hint.get("quotes") or [])
+            notes.append("- #%d: %s Source: [%s](<%s>)%s" % (
+                claim["id"], " ".join(hint["text"].split()), " ".join(hint["title"].split()), hint["url"].strip(),
+                ": " + quotes if quotes else " (summary only)"))
+    if notes:
+        out += ["", "## Good to know", ""] + notes
+    open_claims = [c for c in claims if c["status"] in ("no source found", "not checkable")]
+    if open_claims:
+        out += ["", "## No receipt", ""]
+        for claim in open_claims:
+            line = "- #%d, %s: %s" % (claim["id"], claim["status"], " ".join(claim["reason"].split()))
+            tried = []
+            for attempt in claim.get("tried") or []:
+                if attempt.get("query"):
+                    tried.append("searched `%s`" % " ".join(attempt["query"].replace("`", "'").split()))
+                tried += ["opened <%s>" % url for url in attempt.get("opened") or []]
+                tried += ["could not open <%s>" % url for url in attempt.get("failed") or []]
+            out.append(line + (" Tried: %s." % "; ".join(tried) if tried else ""))
+    if ledger.get("later"):
+        out += ["", "## Not checked in this pass", ""]
+        out += ["- %s" % " ".join(e.get("text", "").split()) for e in ledger["later"]]
+    out += set_aside(ledger)
+    cited = {}
+    for claim in claims:
+        for source in claim.get("sources") or []:
+            line = cite(source)
+            if len(line) > len(cited.get(source["url"], "")):
+                cited[source["url"]] = line
+    lines = list(cited.values())
+    if lines:
+        out += ["", "## Cite as", "", "```text"] + lines + ["```"]
+    out += ["", CLOSING % ledger.get("checked_on", "[DATE]")]
+    return "\n".join(out) + "\n"
+
+
+# --- till receipt -----------------------------------------------------------
+
+WIDTH = 480
+MARGIN = 30
+PAPER, INK, FAINT = "#fbfaf6", "#1d1d1b", "#6b6a64"
+COLORS = {"confirmed": "#1b6b3a", "differs": "#b3261e", "outdated": "#8a5a00",
+          "no source found": "#5b2a86", "not checkable": "#5f5e58"}
+
+
+def wrap(text, width):
+    lines, line = [], ""
+    for word in " ".join(text.split()).split(" "):
+        while len(word) > width:
+            if line:
+                lines.append(line)
+                line = ""
+            lines.append(word[:width - 1] + "-")
+            word = word[width - 1:]
+        if line and len(line) + 1 + len(word) > width:
+            lines.append(line)
+            line = word
+        else:
+            line = (line + " " + word).strip()
+    return lines + ([line] if line else [])
+
+
+def host(url):
+    return re.sub(r"^https?://(?:www\.)?([^/?#]+).*$", r"\1", url.strip().lower(), flags=re.DOTALL)
+
+
+def render_svg(ledger, result, _text=None):
+    items = []
+    y = 58
+
+    def text(x, content, size=13, color=INK, anchor="start", weight="normal", spacing=None):
+        items.append('<text x="%s" y="%s" font-size="%s" fill="%s" text-anchor="%s" font-weight="%s"%s>%s</text>' % (
+            x, y, size, color, anchor, weight, ' letter-spacing="%s"' % spacing if spacing else "", escape(content, quote=False)))
+
+    def rule():
+        items.append('<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-dasharray="3 4"/>' % (
+            MARGIN, y, WIDTH - MARGIN, y, FAINT))
+
+    middle, right = WIDTH // 2, WIDTH - MARGIN
+    text(middle, "RECEIPTS", 26, anchor="middle", weight="bold", spacing=6)
+    y += 22
+    text(middle, "no source, no number", 12, FAINT, "middle")
+    y += 18
+    text(middle, "checked on %s" % ledger.get("checked_on", ""), 12, FAINT, "middle")
+    y += 20
+    rule()
+    for claim in ledger["claims"]:
+        color = COLORS.get(claim["status"], INK)
+        lines = wrap(claim.get("label") or claim["claim"], 50)
+        if len(lines) > 3:
+            lines = lines[:3]
+            lines[2] = lines[2][:47].rstrip(" ,.;:") + "..."
+        y += 24
+        text(MARGIN, "%02d" % claim["id"], 12, FAINT)
+        for number, line in enumerate(lines):
+            if number:
+                y += 17
+            text(MARGIN + 28, line)
+        y += 18
+        origin = ", ".join(dict.fromkeys(host(s["url"]) for s in claim.get("sources") or [])) or "-"
+        text(MARGIN + 28, origin if len(origin) < 34 else origin[:31] + "...", 11, FAINT)
+        text(right, label(claim).upper(), 12, color, "end", "bold")
+    y += 20
+    rule()
+    n = rv.counts(ledger)
+    for status in rv.STATUSES:
+        y += 20
+        text(MARGIN, status, 13, COLORS[status])
+        text(right, str(n[status]), 13, COLORS[status], "end", "bold")
+    y += 12
+    rule()
+    y += 26
+    text(MARGIN, "CLAIMS CHECKED", 15, weight="bold")
+    text(right, str(len(ledger["claims"])), 15, anchor="end", weight="bold")
+    y += 26
+    if result.findings:
+        text(middle, "NOT VERIFIED: %d FINDINGS" % len(result.findings), 13, COLORS["differs"], "middle", "bold")
+    else:
+        for line in [part for piece in re.split(r"; | (?=\()", rv.summary_line(result)) for part in wrap(piece, 62)]:
+            text(middle, line, 11, FAINT, "middle")
+            y += 15
+        y -= 15
+    y += 24
+    text(middle, "Sources can change; open the links before you publish.", 11, FAINT, "middle")
+    height = y + 34
+    teeth = "".join(" L%d %d" % (x, height - (0 if i % 2 else 10))
+                    for i, x in enumerate(range(WIDTH, -1, -12)))
+    head = rv.headline(ledger)
+    return "\n".join([
+        '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" '
+        'aria-label="%s" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, \'DejaVu Sans Mono\', monospace">'
+        % (WIDTH, height, WIDTH, height, escape(head)),
+        "<title>%s</title>" % escape(head),
+        '<path d="M0 0 H%d V%d%s Z" fill="%s"/>' % (WIDTH, height - 10, teeth, PAPER),
+    ] + items + ["</svg>"]) + "\n"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="receipts_render.py",
+        description="Print a verified receipts ledger as a Markdown report or as an SVG till receipt.",
+        epilog="Exit codes: 0 = rendered, 1 = ledger has findings, 2 = error.",
+    )
+    parser.add_argument("ledger", help="the ledger file, usually receipts.json")
+    parser.add_argument("--format", choices=("md", "svg"), default="md", help="output format (default: md)")
+    parser.add_argument("--text", help="the original text (default: \"text_file\" in the ledger)")
+    parser.add_argument("--no-pages", action="store_true", help="do not compare quotes with saved pages")
+    parser.add_argument("--allow-unverified", action="store_true",
+                        help="render even if the ledger has findings; the output says NOT VERIFIED")
+    args = parser.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    base = os.path.dirname(os.path.abspath(args.ledger))
+    try:
+        ledger = rv.load_ledger(args.ledger)
+        text = rv.load_text(ledger, base, args.text)
+        result = rv.verify(ledger, base, text, not args.no_pages)
+    except rv.LedgerError as error:
+        print("error: %s" % error, file=sys.stderr)
+        return 2
+    if result.findings:
+        for finding in result.findings:
+            print("[%s] %s: %s" % (finding["code"], finding["where"], finding["message"]), file=sys.stderr)
+        if not args.allow_unverified:
+            print("Nothing rendered: %d findings. Fix the ledger first." % len(result.findings), file=sys.stderr)
+            return 1
+    try:
+        print((render_svg if args.format == "svg" else render_md)(ledger, result, text), end="")
+    except (KeyError, TypeError, AttributeError) as error:
+        print("error: the ledger is too incomplete to render (%s)" % error, file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
