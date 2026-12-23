@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.9 is the oldest supported version. setup-python no longer ships it for
+        # current Ubuntu runners, so Python comes from uv instead.
+        python-version: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install Python ${{ matrix.python-version }}
+        run: |
+          uv python install "${{ matrix.python-version }}"
+          dir="$(dirname "$(uv python find "${{ matrix.python-version }}")")"
+          echo "$dir" >> "$GITHUB_PATH"
+
+      - name: Unit tests
+        run: python${{ matrix.python-version }} -m unittest discover -s tests -v
+
+      - name: Build the package
+        run: python${{ matrix.python-version }} tools/package.py --output build/receipts.zip
+
+      - name: The committed package matches the skill folder
+        run: python${{ matrix.python-version }} tools/package.py --check
+
+      - name: Verify the receipts of the example post
+        run: python${{ matrix.python-version }} skills/receipts/scripts/receipts_verify.py examples/year-end-post/receipts.json --no-pages
