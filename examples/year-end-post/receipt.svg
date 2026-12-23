@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="810" viewBox="0 0 480 810" role="img" aria-label="10 claims checked: 4 confirmed, 2 differ, 1 outdated, 1 no source found, 2 not checkable" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace">
+<title>10 claims checked: 4 confirmed, 2 differ, 1 outdated, 1 no source found, 2 not checkable</title>
+<path d="M0 0 H480 V800 L480 800 L468 810 L456 800 L444 810 L432 800 L420 810 L408 800 L396 810 L384 800 L372 810 L360 800 L348 810 L336 800 L324 810 L312 800 L300 810 L288 800 L276 810 L264 800 L252 810 L240 800 L228 810 L216 800 L204 810 L192 800 L180 810 L168 800 L156 810 L144 800 L132 810 L120 800 L108 810 L96 800 L84 810 L72 800 L60 810 L48 800 L36 810 L24 800 L12 810 L0 800 Z" fill="#fbfaf6"/>
+<text x="240" y="58" font-size="26" fill="#1d1d1b" text-anchor="middle" font-weight="bold" letter-spacing="6">RECEIPTS</text>
+<text x="240" y="80" font-size="12" fill="#6b6a64" text-anchor="middle" font-weight="normal">no source, no number</text>
+<text x="240" y="98" font-size="12" fill="#6b6a64" text-anchor="middle" font-weight="normal">checked on 2026-12-23</text>
+<line x1="30" y1="118" x2="450" y2="118" stroke="#6b6a64" stroke-dasharray="3 4"/>
+<text x="30" y="142" font-size="12" fill="#6b6a64" text-anchor="start" font-weight="normal">01</text>
+<text x="58" y="142" font-size="13" fill="#1d1d1b" text-anchor="start" font-weight="normal">EU population still growing</text>
+<text x="58" y="160" font-size="11" fill="#6b6a64" text-anchor="start" font-weight="normal">ec.europa.eu</text>
+<text x="450" y="160" font-size="12" fill="#1b6b3a" text-anchor="end" font-weight="bold">CONFIRMED</text>
+<text x="30" y="184" font-size="12" fill="#6b6a64" text-anchor="start" font-weight="normal">02</text>
+<text x="58" y="184" font-size="13" fill="#1d1d1b" text-anchor="start" font-weight="normal">EU population</text>
+<text x="58" y="202" font-size="11" fill="#6b6a64" text-anchor="start" font-weight="normal">ec.europa.eu</text>
+<text x="450" y="202" font-size="12" fill="#1b6b3a" text-anchor="end" font-weight="bold">CONFIRMED</text>
+<text x="30" y="226" font-size="12" fill="#6b6a64" text-anchor="start" font-weight="normal">03</text>
+<text x="58" y="226" font-size="13" fill="#1d1d1b" text-anchor="start" font-weight="normal">Living longer</text>
+<text x="58" y="244" font-size="11" fill="#6b6a64" text-anchor="start" font-weight="normal">ec.europa.eu</text>
+<text x="450" y="244" font-size="12" fill="#1b6b3a" text-anchor="end" font-weight="bold">CONFIRMED</text>
+<text x="30" y="268" font-size="12" fill="#6b6a64" text-anchor="start" font-weight="normal">04</text>
+<text x="58" y="268" font-size="13" fill="#1d1d1b" text-anchor="start" font-weight="normal">Life expectancy at birth</text>
+<text x="58" y="286" font-size="11" fill="#6b6a64" text-anchor="start" font-weight="normal">ec.europa.eu</text>
+<text x="450" y="286" font-size="12" fill="#b3261e" text-anchor="end" font-weight="bold">DIFFERS</text>
+<text x="30" y="310" font-size="12" fill="#6b6a64" text-anchor="start" font-weight="normal">05</text>
+<text x="58" y="310" font-size="13" fill="#1d1d1b" text-anchor="start" font-weight="normal">Energy changing fast</text>
+<text x="58" y="328" font-size="11" fill="#6b6a64" text-anchor="start" font-weight="normal">-</text>
+<text x="450" y="328" font-size="12" fill="#5f5e58" text-anchor="end" font-weight="bold">NOT CHECKABLE</text>
+<text x="30" y="352" font-size="12" fill="#6b6a64" text-anchor="start" font-weight="normal">06</text>
+<text x="58" y="352" font-size="13" fill="#1d1d1b" text-anchor="start" font-weight="normal">Renewables, share of energy</text>
+<text x="58" y="370" font-size="11" fill="#6b6a64" text-anchor="start" font-weight="normal">ec.europa.eu</text>
+<text x="450" y="370" font-size="12" fill="#1b6b3a" text-anchor="end" font-weight="bold">CONFIRMED</text>
+<text x="30" y="394" font-size="12" fill="#6b6a64" text-anchor="start" font-weight="normal">07</text>
+<text x="58" y="394" font-size="13" fill="#1d1d1b" text-anchor="start" font-weight="normal">EU unemployment rate</text>
+<text x="58" y="412" font-size="11" fill="#6b6a64" text-anchor="start" font-weight="normal">ec.europa.eu</text>
+<text x="450" y="412" font-size="12" fill="#b3261e" text-anchor="end" font-weight="bold">DIFFERS</text>
+<text x="30" y="436" font-size="12" fill="#6b6a64" text-anchor="start" font-weight="normal">08</text>
+<text x="58" y="436" font-size="13" fill="#1d1d1b" text-anchor="start" font-weight="normal">Enterprises using AI</text>
+<text x="58" y="454" font-size="11" fill="#6b6a64" text-anchor="start" font-weight="normal">ec.europa.eu</text>
+<text x="450" y="454" font-size="12" fill="#8a5a00" text-anchor="end" font-weight="bold">OUTDATED</text>
+<text x="30" y="478" font-size="12" fill="#6b6a64" text-anchor="start" font-weight="normal">09</text>
+<text x="58" y="478" font-size="13" fill="#1d1d1b" text-anchor="start" font-weight="normal">Trust in posts with a source</text>
+<text x="58" y="496" font-size="11" fill="#6b6a64" text-anchor="start" font-weight="normal">-</text>
+<text x="450" y="496" font-size="12" fill="#5b2a86" text-anchor="end" font-weight="bold">NO SOURCE FOUND</text>
+<text x="30" y="520" font-size="12" fill="#6b6a64" text-anchor="start" font-weight="normal">10</text>
+<text x="58" y="520" font-size="13" fill="#1d1d1b" text-anchor="start" font-weight="normal">Tired of loud claims</text>
+<text x="58" y="538" font-size="11" fill="#6b6a64" text-anchor="start" font-weight="normal">-</text>
+<text x="450" y="538" font-size="12" fill="#5f5e58" text-anchor="end" font-weight="bold">NOT CHECKABLE</text>
+<line x1="30" y1="558" x2="450" y2="558" stroke="#6b6a64" stroke-dasharray="3 4"/>
+<text x="30" y="578" font-size="13" fill="#1b6b3a" text-anchor="start" font-weight="normal">confirmed</text>
+<text x="450" y="578" font-size="13" fill="#1b6b3a" text-anchor="end" font-weight="bold">4</text>
+<text x="30" y="598" font-size="13" fill="#b3261e" text-anchor="start" font-weight="normal">differs</text>
+<text x="450" y="598" font-size="13" fill="#b3261e" text-anchor="end" font-weight="bold">2</text>
+<text x="30" y="618" font-size="13" fill="#8a5a00" text-anchor="start" font-weight="normal">outdated</text>
+<text x="450" y="618" font-size="13" fill="#8a5a00" text-anchor="end" font-weight="bold">1</text>
+<text x="30" y="638" font-size="13" fill="#5b2a86" text-anchor="start" font-weight="normal">no source found</text>
+<text x="450" y="638" font-size="13" fill="#5b2a86" text-anchor="end" font-weight="bold">1</text>
+<text x="30" y="658" font-size="13" fill="#5f5e58" text-anchor="start" font-weight="normal">not checkable</text>
+<text x="450" y="658" font-size="13" fill="#5f5e58" text-anchor="end" font-weight="bold">2</text>
+<line x1="30" y1="670" x2="450" y2="670" stroke="#6b6a64" stroke-dasharray="3 4"/>
+<text x="30" y="696" font-size="15" fill="#1d1d1b" text-anchor="start" font-weight="bold">CLAIMS CHECKED</text>
+<text x="450" y="696" font-size="15" fill="#1d1d1b" text-anchor="end" font-weight="bold">10</text>
+<text x="240" y="722" font-size="11" fill="#6b6a64" text-anchor="middle" font-weight="normal">9 quotes matched word for word against saved pages</text>
+<text x="240" y="737" font-size="11" fill="#6b6a64" text-anchor="middle" font-weight="normal">all 14 hits of the extractor accounted for</text>
+<text x="240" y="752" font-size="11" fill="#6b6a64" text-anchor="middle" font-weight="normal">(13 in claims, 1 set aside)</text>
+<text x="240" y="776" font-size="11" fill="#6b6a64" text-anchor="middle" font-weight="normal">Sources can change; open the links before you publish.</text>
+</svg>

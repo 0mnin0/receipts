@@ -1,0 +1,143 @@
+{
+  "checked_on": "2026-12-23",
+  "text_file": "INPUT.md",
+  "claims": [
+    {
+      "id": 1,
+      "claim": "In 2024, 3.55 million babies were born in the EU",
+      "label": "Babies born in the EU",
+      "type": "number",
+      "status": "confirmed",
+      "sources": [
+        {
+          "url": "https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260306-1",
+          "title": "EU fertility rate at 1.34 live births per woman in 2024",
+          "publisher": "Eurostat",
+          "published": "2026-03-06",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/1.html",
+          "quotes": [
+            "In 2024, 3.55 million babies were born in the EU, a 3.3% decrease from the 3.67 million in 2023."
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "text": "Eurostat has since published a figure for 2025: 3.46 million live births.",
+          "url": "https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Population_and_population_change_statistics",
+          "title": "Population and population change statistics",
+          "publisher": "Eurostat",
+          "published": "2026-07-10",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/10.html",
+          "quotes": [
+            "In 2025 as in previous years, the number of deaths (4.81 million) continued to outnumber those of live births (3.46 million) in the EU"
+          ]
+        },
+        {
+          "text": "Eurostat's database marks that 2025 figure as provisional (flag \"p\").",
+          "url": "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/demo_gind/A.LBIRTH.EU27_2020/?format=SDMX-CSV&startPeriod=2023",
+          "title": "demo_gind, live births, EU27_2020 (data file)",
+          "publisher": "Eurostat",
+          "published": "2026-10-27",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/9.csv",
+          "quotes": [
+            "ESTAT:DEMO_GIND(1.0),27/10/26 23:00:00,A,LBIRTH,EU27_2020,2025,3459677,p,"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "claim": "the total fertility rate stood at 1.54 live births per woman",
+      "context": [
+        "In 2024",
+        "in the EU"
+      ],
+      "label": "EU total fertility rate",
+      "type": "number",
+      "status": "differs",
+      "reason": "Eurostat reports 1.34 for the EU in 2024, not 1.54. It looks like a typing error in one digit.",
+      "fix": "the total fertility rate stood at 1.34 live births per woman",
+      "sources": [
+        {
+          "url": "https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260306-1",
+          "title": "EU fertility rate at 1.34 live births per woman in 2024",
+          "publisher": "Eurostat",
+          "published": "2026-03-06",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/1.html",
+          "quotes": [
+            "The total fertility rate for 2024 was 1.34 live births per woman in the EU, down from 1.38 in 2023."
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "claim": "In 2025, Spain was the most popular destination in the EU for international tourists",
+      "label": "Top EU destination",
+      "type": "ranking",
+      "status": "confirmed",
+      "sources": [
+        {
+          "url": "https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Tourism_statistics",
+          "title": "Tourism statistics",
+          "publisher": "Eurostat",
+          "published": "2026-12-22",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/3.html",
+          "quotes": [
+            "In 2025, Spain was the most popular tourism destination in the EU for international tourists, with 329 million nights spent in tourist accommodation establishments."
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "claim": "with 392 million nights spent in tourist accommodation",
+      "context": [
+        "In 2025, Spain",
+        "for international tourists"
+      ],
+      "label": "Nights by foreign guests, Spain",
+      "type": "number",
+      "status": "differs",
+      "reason": "Eurostat reports 329 million nights by international tourists in Spain in 2025, not 392 million. Two digits look swapped.",
+      "fix": "with 329 million nights spent in tourist accommodation",
+      "sources": [
+        {
+          "url": "https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Tourism_statistics",
+          "title": "Tourism statistics",
+          "publisher": "Eurostat",
+          "published": "2026-12-22",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/3.html",
+          "quotes": [
+            "In 2025, Spain was the most popular tourism destination in the EU for international tourists, with 329 million nights spent in tourist accommodation establishments."
+          ]
+        }
+      ]
+    }
+  ],
+  "set_aside": [
+    {
+      "text": "Two numbers from Europe that surprised me.",
+      "why": "introduction and personal reaction, no checkable statement"
+    }
+  ],
+  "later": []
+}

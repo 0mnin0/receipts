@@ -1,0 +1,33 @@
+# Copy this file to .github/workflows/receipts.yml in your own repository.
+#
+# It fails a pull request when a text has a number without a receipt, when someone
+# changed a number after the check, or when a source was opened too long ago.
+# It expects one folder per text, with the text and its receipts.json side by side.
+# Saved pages are not needed here (--no-pages), so they do not have to be committed.
+
+name: Receipts
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  receipts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: 0mnin0/receipts
+          ref: main # better: a commit SHA you have reviewed
+          path: .receipts-tool
+
+      - name: Every number has a receipt
+        run: |
+          for ledger in content/*/receipts.json; do
+            echo "== $ledger"
+            python3 .receipts-tool/skills/receipts/scripts/receipts_verify.py "$ledger" --no-pages --max-age 180
+          done

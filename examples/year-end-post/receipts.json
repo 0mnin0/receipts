@@ -1,0 +1,281 @@
+{
+  "checked_on": "2026-12-23",
+  "text_file": "INPUT.md",
+  "claims": [
+    {
+      "id": 1,
+      "claim": "We are still growing",
+      "context": "in the EU",
+      "label": "EU population still growing",
+      "type": "growth",
+      "status": "confirmed",
+      "sources": [
+        {
+          "url": "https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260710-3",
+          "title": "EU population continued to grow in 2025",
+          "publisher": "Eurostat",
+          "published": "2026-07-10",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/population.html",
+          "quotes": [
+            "This was the fifth consecutive year of population growth in the EU, following a decline in 2021 during the COVID-19 pandemic."
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "text": "The growth comes from migration alone; more people died than were born.",
+          "url": "https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Population_and_population_change_statistics",
+          "title": "Population and population change statistics",
+          "publisher": "Eurostat",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/population-se.html",
+          "quotes": [
+            "The negative natural change (more deaths than births) was outnumbered by the positive net migration."
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "claim": "On 1 January 2026, an estimated 452.0 million people lived in the EU",
+      "label": "EU population",
+      "type": "number",
+      "status": "confirmed",
+      "sources": [
+        {
+          "url": "https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260710-3",
+          "title": "EU population continued to grow in 2025",
+          "publisher": "Eurostat",
+          "published": "2026-07-10",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/population.html",
+          "quotes": [
+            "On 1 January 2026, the EU population was estimated at 452.0 million inhabitants, 706 000 more than the previous year."
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "claim": "We also live longer",
+      "context": "in the EU",
+      "label": "Living longer",
+      "type": "growth",
+      "status": "confirmed",
+      "sources": [
+        {
+          "url": "https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260313-3",
+          "title": "EU life expectancy increases again and hits 81.5 years",
+          "publisher": "Eurostat",
+          "published": "2026-03-13",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/lifeexp-2026.html",
+          "quotes": [
+            "In 2024, life expectancy at birth in the EU was 81.5 years, indicating a 0.1-year increase from 2023."
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "claim": "life expectancy at birth in the EU was 83.5 years in 2024",
+      "label": "Life expectancy at birth",
+      "type": "number",
+      "status": "differs",
+      "reason": "Eurostat gives 81.5 years for 2024, not 83.5.",
+      "fix": "life expectancy at birth in the EU was 81.5 years in 2024",
+      "sources": [
+        {
+          "url": "https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260313-3",
+          "title": "EU life expectancy increases again and hits 81.5 years",
+          "publisher": "Eurostat",
+          "published": "2026-03-13",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/lifeexp-2026.html",
+          "quotes": [
+            "In 2024, life expectancy at birth in the EU was 81.5 years, indicating a 0.1-year increase from 2023."
+          ]
+        }
+      ],
+      "hints": [
+        {
+          "text": "An older Eurostat article gives 81.7 years for 2024. That was preliminary and has been replaced.",
+          "url": "https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20250911-1",
+          "title": "EU life expectancy estimated at 81.7 years in 2024",
+          "publisher": "Eurostat",
+          "published": "2025-09-11",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/lifeexp-2025.html",
+          "quotes": [
+            "According to preliminary 2024 data, life expectancy at birth in the EU was 81.7 years, up 0.3 years compared with 2023."
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "claim": "Energy is changing faster than most people notice",
+      "label": "Energy changing fast",
+      "type": "growth",
+      "status": "not checkable",
+      "reason": "An opinion about what people notice, not a measured fact.",
+      "sources": []
+    },
+    {
+      "id": 6,
+      "claim": "In 2025, renewables made up 26.6 percent of the energy consumed in the EU",
+      "label": "Renewables, share of energy",
+      "type": "percent",
+      "status": "confirmed",
+      "reason": "Eurostat measures this as a share of gross final energy consumption.",
+      "sources": [
+        {
+          "url": "https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20261221-1",
+          "title": "26.6% of the EU’s used energy in 2025 from renewables",
+          "publisher": "Eurostat",
+          "published": "2026-12-21",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/renewables.html",
+          "quotes": [
+            "In 2025, 26.6% of gross final energy consumption in the EU came from renewable sources, up 1.4 percentage points (pp) compared with 2024."
+          ]
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "claim": "In October 2026, the EU unemployment rate was 6.6 percent",
+      "label": "EU unemployment rate",
+      "type": "percent",
+      "status": "differs",
+      "reason": "6.6 percent is the rate of the euro area. The EU rate was 6.2 percent.",
+      "fix": "In October 2026, the EU unemployment rate was 6.2 percent",
+      "sources": [
+        {
+          "url": "https://ec.europa.eu/eurostat/web/products-euro-indicators/w/3-02122026-ap",
+          "title": "Euro area unemployment at 6.6%",
+          "publisher": "Eurostat",
+          "published": "2026-12-02",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/unemployment-oct.html",
+          "quotes": [
+            "The EU unemployment rate was 6.2% in October 2026, stable compared with September 2026 and up from 6.0% in October 2025.",
+            "In October 2026, the euro area seasonally adjusted unemployment rate was 6.6%, up from 6.5% in September 2026 and from 6.3% in October 2025."
+          ]
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "claim": "20 percent of EU enterprises with 10 or more employees use AI technologies",
+      "label": "Enterprises using AI",
+      "type": "percent",
+      "status": "outdated",
+      "reason": "20 percent was the figure for 2025. Eurostat has since published 32.5 percent for 2026.",
+      "fix": "32.5 percent of EU enterprises with 10 or more employees used AI technologies in 2026",
+      "sources": [
+        {
+          "url": "https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20261215-2",
+          "title": "1 in 3 EU businesses used AI in 2026",
+          "publisher": "Eurostat",
+          "published": "2026-12-15",
+          "retrieved": "2026-12-23",
+          "rank": "primary",
+          "evidence": "checked",
+          "page_file": "pages/ai-2026.html",
+          "quotes": [
+            "In 2026, 32.5% of EU enterprises with 10 or more employees used AI technologies, up from 20.0% in 2025 and 13.5% in 2024."
+          ]
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "claim": "A recent study found that posts with a linked source earn 47 percent more trust from readers",
+      "label": "Trust in posts with a source",
+      "type": "study",
+      "status": "no source found",
+      "reason": "The text names no author, year or title. No search result showed this figure, and the pages on related studies did not open.",
+      "sources": [],
+      "tried": [
+        {
+          "query": "study posts with linked source 47 percent more trust readers",
+          "opened": [],
+          "failed": [
+            "https://katalog.lib.cas.cz/KNAV/EdsRecord/lxh,125841338",
+            "https://www.niemanlab.org/?p=160942"
+          ]
+        },
+        {
+          "query": "hyperlinks in social media posts credibility trust experiment study source link percent increase",
+          "opened": [],
+          "failed": [
+            "https://arxiv.org/abs/2303.09656v2"
+          ]
+        },
+        {
+          "query": "\"47%\" more trust content citing sources linked source study 2026 LinkedIn posts",
+          "opened": [],
+          "failed": []
+        },
+        {
+          "query": "trust in scientific claims social media posts hyperlinks fake news mainstream media scientific journal experiment article",
+          "opened": [],
+          "failed": [
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC9548432"
+          ]
+        },
+        {
+          "query": "survey readers trust articles that link to sources \"47%\" credibility citing sources study",
+          "opened": [],
+          "failed": []
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "claim": "2026 was the year people got tired of loud claims",
+      "label": "Tired of loud claims",
+      "type": "date",
+      "status": "not checkable",
+      "reason": "The author's opinion, marked as \"My take\" in the text.",
+      "sources": []
+    }
+  ],
+  "set_aside": [
+    {
+      "text": "2026 is almost over, and my feed is full of big numbers",
+      "why": "introduction and personal impression"
+    },
+    {
+      "text": "Work is a mixed picture",
+      "why": "transition, no checkable statement"
+    },
+    {
+      "text": "so most of us are still at the beginning",
+      "why": "the author's conclusion; it still holds with the newer AI figure"
+    },
+    {
+      "text": "I think the calm voices will be heard again",
+      "why": "personal outlook"
+    }
+  ],
+  "later": []
+}
