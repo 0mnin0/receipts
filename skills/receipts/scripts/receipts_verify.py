@@ -7,9 +7,11 @@ model. This script does not trust it. It checks, without any network access:
   coverage   every candidate claim in the text is in the ledger or set aside
   quotes     every quote marked "checked" is word for word in the saved page
   numbers    every number in a confirmed claim is shown by a quoted line
-  fixes      every number in a suggested fix, reason or hint is shown by a quoted line
+  fixes      every number in a suggested fix, reason or hint is shown by a quoted line;
+             if the source is only a summary, new numbers pass but are marked in the report
   scope      the quoted line is about the same region, and no forecast or upper limit
-  context    a year or date elsewhere in the sentence is not lost when a claim is split off
+  context    a year or date that counts for a claim is not lost when the sentence is split,
+             and the year of a past event is not hung on a claim about the present
   sums       every derived number is recomputed from quoted numbers
   status     every status has the evidence it needs, and no more than that
   age        receipts older than --max-age days are reported
@@ -33,6 +35,7 @@ import sys
 sys.dont_write_bytecode = True  # leave no __pycache__ in the skill folder
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import receipts_clauses  # noqa: E402
 import receipts_extract  # noqa: E402
 import receipts_numbers  # noqa: E402
 import receipts_quote_check as quote_check  # noqa: E402
@@ -107,6 +110,12 @@ def is_summary_only(claim):
         s.get("evidence") == "summary" for s in sources)
 
 
+def rests_on_summary(claim):
+    """True if at least one source of the claim is only a summary of its page."""
+    return claim.get("status") in SOURCED and any(
+        s.get("evidence") == "summary" for s in claim.get("sources") or [])
+
+
 def counts(ledger):
     return {status: sum(1 for c in ledger["claims"] if c.get("status") == status) for status in STATUSES}
 
@@ -143,6 +152,7 @@ class Verifier:
         self.notes = []
         self.stats = {"quotes_checked": 0, "quotes_read": 0, "summary_only": 0, "candidates": None,
                       "candidates_set_aside": 0}
+        self._from_summary = {}
         self._cache = {}
         self._matched = set()
 
@@ -170,6 +180,20 @@ class Verifier:
         if self.stats["summary_only"]:
             self.notes.append("%d claim(s) rest on a summary, not on page text." % self.stats["summary_only"])
         return self
+
+    def mark_summary(self, entry, field, where, numbers):
+        """Numbers taken from a summary pass, but the report has to say so."""
+        if numbers:
+            self._from_summary[id(entry), field] = numbers
+            self.notes.append("%s, %s: %s" % (where, field, self.summary_mark(entry, field)))
+
+    def summary_mark(self, entry, *fields):
+        """The mark for new numbers in these fields that only a summary shows, or an empty string."""
+        numbers = [raw for field in fields for raw in self._from_summary.get((id(entry), field), [])]
+        quoted = ['"%s"' % raw for raw in dict.fromkeys(numbers)]
+        if len(quoted) > 1:
+            quoted = [", ".join(quoted[:-1]) + " and " + quoted[-1], ""]
+        return "%s %s from a summary, check the page" % (quoted[0], "are" if quoted[1:] else "is") if quoted else ""
 
     # --- one claim ---
 
@@ -210,7 +234,11 @@ class Verifier:
         self.check_source(where, hint)
         quotes, titles = self.evidence_text({"sources": [hint]})
         dates = "\n".join([titles, _text(hint.get("published")), _text(hint.get("retrieved"))])
-        for raw in receipts_numbers.missing(_text(hint.get("text")), quotes, dates):
+        missing = receipts_numbers.missing(_text(hint.get("text")), quotes, dates)
+        if hint.get("evidence") == "summary":
+            self.mark_summary(hint, "text", where, missing)
+            return
+        for raw in missing:
             self.add("number", where, '"%s" is in the hint, but in none of its quoted lines' % raw)
 
     def check_source(self, where, source):
@@ -308,11 +336,15 @@ class Verifier:
         derived = self.check_derivations(where, claim, evidence)
         known = evidence + "\n" + "\n".join(derived)
         wording = "\n".join(context_of(claim) + [_text(claim.get("claim"))])
-        if status in SOURCED and not is_summary_only(claim):
+        if status in SOURCED:
             known_dates = [titles] + [_text(s.get(k)) for s in claim.get("sources") or []
                                       for k in ("published", "retrieved")]
-            for raw in receipts_numbers.missing(
-                    _text(claim.get("reason")), known + "\n" + wording, "\n".join(known_dates), words=False):
+            missing = receipts_numbers.missing(
+                _text(claim.get("reason")), known + "\n" + wording, "\n".join(known_dates), words=False)
+            if rests_on_summary(claim):
+                self.mark_summary(claim, "reason", where, missing)
+                missing = []
+            for raw in missing:
                 self.add("number", where, '"%s" is in the reason, but neither in a quoted line nor in the claim '
                          "(is the unit missing?)" % raw)
         if status == "confirmed" and not is_summary_only(claim):
@@ -323,7 +355,13 @@ class Verifier:
         if fix:
             if status in ("no source found", "not checkable"):
                 known, titles = wording, ""
-            for raw in receipts_numbers.missing(fix, known, titles):
+            missing = receipts_numbers.missing(fix, known, titles)
+            if rests_on_summary(claim):
+                # what the author already wrote is not new; the rest can only come from the summary
+                new = receipts_numbers.changed(fix, wording)
+                self.mark_summary(claim, "fix", where, [raw for raw in missing if raw in new])
+                missing = []
+            for raw in missing:
                 self.add("number", where, '"%s" is in the suggested fix, but has no receipt' % raw)
         if status in SOURCED and not _text(claim.get("scope_note")):
             quotes = [q for s in claim.get("sources") or [] for q in s.get("quotes") or []]
@@ -378,6 +416,11 @@ class Verifier:
 
         candidates = receipts_extract.extract(self.text)
         bounds = list(receipts_extract.sentences(self.text))
+        owners = [("claim %s" % claim.get("id", position), place)
+                  for position, claim in enumerate(self.ledger["claims"], start=1)
+                  for place in locate(self.text, _text(claim.get("claim")))]
+        owners += [("a claim kept for later", place) for entry in self.ledger.get("later", [])
+                   for place in locate(self.text, _text(entry.get("claim") or entry.get("text")))]
         for position, claim in enumerate(self.ledger["claims"], start=1):
             where = "claim %s" % claim.get("id", position)
             found = cover(claim, where)
@@ -389,7 +432,7 @@ class Verifier:
                 spans.extend(place for place in places for start, end in bounds
                              if found and start <= found[0][0] < end and start <= place[0] < end)
             if claim.get("status") in SOURCED and found:
-                self.check_context(where, claim, found[0], candidates, bounds)
+                self.check_context(where, claim, found[0], candidates, bounds, owners)
         for entry in self.ledger.get("set_aside", []):
             text = _text(entry.get("text"))
             found = cover(entry, "set aside")
@@ -409,20 +452,38 @@ class Verifier:
                          '"%s" (%s) is in no claim and was not set aside. Sentence: "%s"'
                          % (" ".join(item["snippet"].split()), item["type"], item["sentence"]))
 
-    def check_context(self, where, claim, span, candidates, bounds):
-        """A claim split from its sentence must not lose the year or date the sentence gives."""
-        own = " ".join([_text(claim.get("claim"))] + context_of(claim))
-        if receipts_numbers.find_dates(own)[0] or not receipts_numbers.find_numbers(_text(claim.get("claim")))[0]:
+    def check_context(self, where, claim, span, candidates, bounds, owners):
+        """A claim split from its sentence keeps the dates that count for it, and takes no other claim's date."""
+        if not receipts_numbers.find_numbers(_text(claim.get("claim")))[0]:
             return
-        for start, end in bounds:
-            if start <= span[0] < end:
-                for item in candidates:
-                    if (item["type"] == "date" and start <= item["start"] < end
-                            and receipts_numbers.find_dates(item["snippet"])[0]
-                            and not span[0] <= item["start"] < span[1]):
-                        self.add("context", where, 'the sentence says "%s", but the claim does not. Add those words '
-                                 'as "context".' % item["snippet"])
-                        return
+        start, end = next((b for b in bounds if b[0] <= span[0] < b[1]), span)
+        roles = []  # (date, its role for this claim, the claim it stands in)
+        for item in candidates:
+            if item["type"] != "date" or not start <= item["start"] < end or span[0] <= item["start"] < span[1]:
+                continue
+            if not receipts_numbers.find_dates(item["snippet"])[0]:
+                continue
+            owner, place = next(((name, p) for name, p in owners if p[0] <= item["start"] and item["end"] <= p[1]
+                                 and (p[1] <= span[0] or span[1] <= p[0])), (None, None))
+            role = receipts_clauses.MISSING if owner is None else receipts_clauses.role(
+                self.text[start:end], *((x - start, y - start) for x, y in (span, (item["start"], item["end"]), place)))
+            roles.append((item, role, owner))
+        context = context_of(claim)
+        if not receipts_numbers.find_dates(" ".join([_text(claim.get("claim"))] + context))[0]:
+            for item, role, _ in roles:
+                if role == receipts_clauses.MISSING:
+                    self.add("context", where, 'the sentence says "%s", but the claim does not. Add those words '
+                             'as "context".' % item["snippet"])
+                    return
+        for item, role, owner in roles:
+            if role != receipts_clauses.FOREIGN:
+                continue
+            for passage in context:
+                places = locate(self.text, passage)
+                if any(a <= item["start"] and item["end"] <= b for a, b in places) and all(
+                        start <= a < end for a, _ in places):
+                    self.add("context", where, '"%s" dates %s, not this claim. Take it out of the "context".'
+                             % (item["snippet"], owner))
 
 
 def _short(value):

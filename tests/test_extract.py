@@ -25,7 +25,7 @@ class ClaimTypes(unittest.TestCase):
         self.assertEqual(len(rows), 9)
         for kind, examples in rows:
             parts = [p.strip()[1:-1].replace('\\"', '"') for p in examples.split(" / ")]
-            self.assertEqual(len(parts), 2, kind)
+            self.assertGreaterEqual(len(parts), 2, kind)
             for example in parts:
                 with self.subTest(type=kind, example=example):
                     self.assertIn(kind, types(example))
@@ -47,6 +47,29 @@ class ClaimTypes(unittest.TestCase):
             for text in texts:
                 with self.subTest(type=kind, text=text):
                     self.assertIn(kind, types(text))
+
+    def test_shares_in_words_and_hidden_rankings(self):
+        cases = {
+            "number": ["Every second company uses it.", "One in three adults agrees.", "One in every three homes",
+                       "every 5th house", "every other firm",
+                       "Jedes zweite Unternehmen nutzt es.", "Jeder Dritte stimmt zu.", "Jede:r F\u00fcnfte sagt das.",
+                       "Eines von drei Unternehmen spart.", "Das betrifft einen von zehn.", "Jedes 3. Unternehmen spart."],
+            "ranking": ["Nobody else offers this.", "No one else does.", "No other company can.", "It is the only one.",
+                        "Our sole rival", "Unlike every other country, we do.", "Only we do this.",
+                        "Niemand sonst bietet das an.", "Das bietet sonst niemand.", "Kein anderer Anbieter kann das.",
+                        "Das kann au\u00dfer uns niemand.", "Wir sind die Einzigen.", "Als einziger Anbieter liefern wir.",
+                        "der einzige Weg", "Nur wir liefern das."],
+        }
+        for kind, texts in cases.items():
+            for text in texts:
+                with self.subTest(type=kind, text=text):
+                    self.assertIn(kind, types(text))
+
+    def test_no_share_and_no_ranking(self):
+        for text in ("Every second counts.", "Every company does it.", "The second company left.", "Jedes Mal passt es.",
+                     "Eine von uns kommt.", "Someone else can do it."):
+            with self.subTest(text=text):
+                self.assertEqual(types(text), set())
 
     def test_german(self):
         self.assertIn("growth", types("Der Umsatz stieg um 12,5 Prozent."))

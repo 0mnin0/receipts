@@ -7,7 +7,8 @@ Formats:
 
 The ledger is checked first with receipts_verify.py. If anything does not
 hold, nothing is rendered; the findings go to standard error. With
---allow-unverified the output is rendered anyway and says so at the top.
+--allow-unverified the output is rendered anyway and names every open finding
+at the top. That is meant for findings that are demonstrably wrong.
 
 The result goes to standard output. Read-only: this script never writes or
 changes any file. Standard library only, Python 3.9+, no network access.
@@ -74,6 +75,15 @@ def claim_cell(claim):
     return cell(("[%s] " % context if context else "") + claim["claim"])
 
 
+def bracket(mark):
+    return " (%s)" % mark if mark else ""
+
+
+def fix_cell(claim, result):
+    mark = result.summary_mark(claim, "fix")
+    return cell(claim.get("fix") or "-") + ("<br>(%s)" % cell(mark) if mark else "")
+
+
 def before_after(claim, text):
     """The whole sentence before and after the fix, or claim and fix if the text is not at hand."""
     places = rv.locate(text, claim["claim"]) if text else []
@@ -96,6 +106,10 @@ def set_aside(ledger):
         '- "%s": %s' % (" ".join(e.get("text", "").split()), " ".join(e.get("why", "").split())) for e in entries]
 
 
+def open_findings(result):
+    return "%d open finding%s" % (len(result.findings), "" if len(result.findings) == 1 else "s")
+
+
 def render_md(ledger, result, text=None):
     claims = ledger["claims"]
     out = ["# Receipts", "", rv.headline(ledger), ""]
@@ -103,12 +117,14 @@ def render_md(ledger, result, text=None):
         out += ["No checkable claims found, so nothing was looked up. This says nothing about whether the text is right."]
         return "\n".join(out + set_aside(ledger)) + "\n"
     if result.findings:
-        out += ["**NOT VERIFIED: %d findings by receipts_verify.py. Do not rely on this report.**" % len(result.findings), ""]
+        out += ["**Script check not passed, %s:**" % open_findings(result), ""]
+        out += ["- %s (%s): %s" % (" ".join(f["where"].split()), f["code"], " ".join(f["message"].split()))
+                for f in result.findings] + [""]
     else:
         out += ["Script check passed: %s." % rv.summary_line(result), ""]
     summary_only = sum(1 for c in claims if rv.is_summary_only(c))
     if summary_only:
-        out += ["%d of these rest on a summary of the page, not on its text. Open the link and check the line yourself."
+        out += ["%d of the claims rest on a summary of the page, not on its text. Open the link and check the line yourself."
                 % summary_only, ""]
     if any(s["rank"] == "secondary" for c in claims for s in c.get("sources") or []) and any(
             c.get("sources") and all(s["rank"] == "secondary" for s in c["sources"]) for c in claims):
@@ -119,7 +135,7 @@ def render_md(ledger, result, text=None):
     for claim in claims:
         out.append("| %s | %s | %s | %s | %s | %s |" % (
             claim["id"], claim_cell(claim), label(claim), source_cell(claim), quote_cell(claim),
-            cell(claim.get("fix") or "-")))
+            fix_cell(claim, result)))
     changed = [c for c in claims if c["status"] in ("differs", "outdated")]
     if changed:
         out += ["", "## Before / After"]
@@ -129,13 +145,16 @@ def render_md(ledger, result, text=None):
                     "- Before: %s" % before,
                     "- After: %s" % after,
                     "- Why: %s" % " ".join(claim["reason"].split())]
+            mark = result.summary_mark(claim, "fix", "reason")
+            if mark:
+                out.append("- Note: %s" % mark)
             for entry in claim.get("derived") or []:
                 out.append("- Sum: %s = %s" % (entry.get("calculation"), entry.get("result")))
     derived = [c for c in claims if c not in changed and c.get("derived")]
     if derived:
         out += ["", "## Sums", ""]
         out += ["- #%d: %s = %s" % (c["id"], e.get("calculation"), e.get("result")) for c in derived for e in c["derived"]]
-    notes = ["- #%d: %s" % (c["id"], " ".join(c["reason"].split()))
+    notes = ["- #%d: %s%s" % (c["id"], " ".join(c["reason"].split()), bracket(result.summary_mark(c, "reason")))
              for c in claims if c["status"] == "confirmed" and c.get("reason")]
     notes += ["- #%d, scope: %s" % (c["id"], " ".join(c["scope_note"].split())) for c in claims if c.get("scope_note")]
     for claim in claims:
@@ -143,7 +162,7 @@ def render_md(ledger, result, text=None):
             quotes = " ".join('"%s"' % " ".join(q.split()) for q in hint.get("quotes") or [])
             notes.append("- #%d: %s Source: [%s](<%s>)%s" % (
                 claim["id"], " ".join(hint["text"].split()), " ".join(hint["title"].split()), hint["url"].strip(),
-                ": " + quotes if quotes else " (summary only)"))
+                ": " + quotes if quotes else bracket(result.summary_mark(hint, "text") or "summary only")))
     if notes:
         out += ["", "## Good to know", ""] + notes
     open_claims = [c for c in claims if c["status"] in ("no source found", "not checkable")]
@@ -255,7 +274,11 @@ def render_svg(ledger, result, _text=None):
     text(right, str(len(ledger["claims"])), 15, anchor="end", weight="bold")
     y += 26
     if result.findings:
-        text(middle, "NOT VERIFIED: %d FINDINGS" % len(result.findings), 13, COLORS["differs"], "middle", "bold")
+        text(middle, "CHECK NOT PASSED: %s" % open_findings(result).upper(), 13, COLORS["differs"], "middle", "bold")
+        places = list(dict.fromkeys("%s: %s" % (f["where"], f["code"]) for f in result.findings))
+        for line in places[:8] + (["and %d more" % (len(places) - 8)] if places[8:] else []):
+            y += 15
+            text(middle, line, 11, FAINT, "middle")
     else:
         for line in [part for piece in re.split(r"; | (?=\()", rv.summary_line(result)) for part in wrap(piece, 62)]:
             text(middle, line, 11, FAINT, "middle")
@@ -287,7 +310,7 @@ def main(argv=None):
     parser.add_argument("--text", help="the original text (default: \"text_file\" in the ledger)")
     parser.add_argument("--no-pages", action="store_true", help="do not compare quotes with saved pages")
     parser.add_argument("--allow-unverified", action="store_true",
-                        help="render even if the ledger has findings; the output says NOT VERIFIED")
+                        help="render even if the ledger has findings; the output names every one of them")
     args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
