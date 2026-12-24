@@ -4,7 +4,7 @@ import json
 import tempfile
 import unittest
 
-from helpers import PAGE, RENDER, TEXT, VERIFY, ledger, run, write, write_case
+from helpers import PAGE, RENDER, SKILL, TEXT, VERIFY, ledger, read, run, write, write_case
 
 import receipts_verify as rv
 
@@ -178,6 +178,87 @@ class Verifier(unittest.TestCase):
         data["claims"][1].update(claim="The error rate was 12.4%", context=["The error rate", "in 2024"])
         self.assertEqual(self.check(data).findings, [])
 
+    def sentence(self, text, *claims):
+        """Findings for a sentence split into claims. claims: (wording, context, quote); all of them confirmed."""
+        entries = []
+        for number, (wording, context, quote) in enumerate(claims, start=1):
+            source = dict(ledger()["claims"][1]["sources"][0], evidence="read", quotes=[quote])
+            entries.append({"id": number, "claim": wording, "context": context, "status": "confirmed", "sources": [source]})
+        data = {"checked_on": "2026-01-31", "claims": entries}
+        return [(f["code"], f["where"]) for f in rv.verify(data, ".", text).findings]
+
+    AUSTRIA = "Austria has about 9.2 million residents, and Vienna passed the two million mark in 2023."
+    EVEREST = "Mount Everest is 8,849 metres high, first climbed in 1954 by Edmund Hillary and Tenzing Norgay."
+
+    def test_a_date_of_another_claim_is_not_demanded(self):
+        vienna = ("Vienna passed the two million mark in 2023", [], "Vienna passed two million residents in 2023.")
+        climb = ("first climbed in 1954 by Edmund Hillary and Tenzing Norgay", [], "It was climbed in 1954.")
+        self.assertEqual(self.sentence(self.AUSTRIA, (
+            "Austria has about 9.2 million residents", [], "Austria has 9.2 million residents."), vienna), [])
+        self.assertEqual(self.sentence(self.EVEREST, (
+            "Mount Everest is 8,849 metres high", [], "The height is 8,849 metres."), climb), [])
+
+    def test_a_date_of_another_claim_is_not_accepted_as_context(self):
+        """Even if a quoted line happens to show the year, it says nothing about this claim."""
+        vienna = ("Vienna passed the two million mark in 2023", [], "Vienna passed two million residents in 2023.")
+        climb = ("first climbed in 1954 by Edmund Hillary and Tenzing Norgay", [], "It was climbed in 1954.")
+        self.assertEqual(self.sentence(self.AUSTRIA, (
+            "Austria has about 9.2 million residents", "in 2023", "Austria has 9.2 million residents (2023)."), vienna),
+            [("context", "claim 1")])
+        self.assertEqual(self.sentence(self.EVEREST, (
+            "Mount Everest is 8,849 metres high", "in 1954", "The height is 8,849 metres (1954)."), climb),
+            [("context", "claim 1")])
+
+    def test_a_date_that_counts_for_both_claims_is_still_demanded(self):
+        text = "In 2024, the network had 1,140 stations and carried 9 million riders."
+        first = ("In 2024, the network had 1,140 stations", [], "1,140 stations in 2024")
+        self.assertEqual(self.sentence(text, first, ("carried 9 million riders", [], "9 million riders in 2024")),
+                         [("context", "claim 2")])
+        self.assertEqual(self.sentence(text, first, ("carried 9 million riders", "In 2024", "9 million riders in 2024")), [])
+
+    def test_a_date_in_no_other_claim_is_still_demanded(self):
+        found = self.sentence(self.AUSTRIA, ("Austria has about 9.2 million residents", [], "9.2 million residents"))
+        self.assertIn(("context", "claim 1"), found)
+        # a second claim around the first one does not own the date either
+        found = self.sentence(self.EVEREST, ("Mount Everest is 8,849 metres high", [], "The height is 8,849 metres."),
+                              (self.EVEREST[:-1], [], "8,849 metres, climbed in 1954"))
+        self.assertIn(("context", "claim 1"), found)
+
+    def summary_ledger(self, **changes):
+        data = ledger()
+        data["claims"][0]["sources"][0].update(evidence="summary", quotes=[])
+        data["claims"][0].update(changes)
+        return data
+
+    def test_summary_numbers_in_a_fix(self):
+        """1,140 is new and marked; 2024 is the author's own and neither reported nor marked."""
+        data = self.summary_ledger()
+        result = self.check(data)
+        self.assertEqual(result.findings, [])
+        self.assertEqual(result.summary_mark(data["claims"][0], "fix"), '"1,140" is from a summary, check the page')
+
+    def test_summary_fix_with_the_authors_numbers_only(self):
+        data = self.summary_ledger(fix="The network had 1,200 stations and stops at the end of 2024", reason="Stops count, too.")
+        result = self.check(data)
+        self.assertEqual(result.findings, [])
+        self.assertEqual(result.summary_mark(data["claims"][0], "fix", "reason"), "")
+
+    def test_a_rounded_number_is_a_changed_number(self):
+        data = ledger()
+        data["claims"][1].update(status="differs", reason="It is lower.", fix="The error rate was 12% in 2024")
+        data["claims"][1]["sources"][0].update(evidence="summary", quotes=[])
+        result = self.check(data)
+        self.assertEqual(result.summary_mark(data["claims"][1], "fix"), '"12%" is from a summary, check the page')
+
+    def test_summary_next_to_a_checked_source(self):
+        data = ledger()
+        data["claims"][0]["fix"] = "The network had 1,140 stations at the end of 2024 and 1,155 by now"
+        self.assertIn("number", {f["code"] for f in self.check(data).findings})
+        data["claims"][0]["sources"].append(dict(data["claims"][0]["sources"][0], evidence="summary", quotes=[]))
+        result = self.check(data)
+        self.assertEqual(result.findings, [])
+        self.assertEqual(result.summary_mark(data["claims"][0], "fix"), '"1,155" is from a summary, check the page')
+
     def test_max_age(self):
         import datetime
         result = self.check(max_age=90, today=datetime.date(2026, 6, 1))
@@ -232,7 +313,26 @@ class Report(unittest.TestCase):
         self.assertIn("Nothing rendered", err)
         code, out, _ = self.render("--allow-unverified", data=data)
         self.assertEqual(code, 0)
-        self.assertIn("NOT VERIFIED", out)
+        self.assertIn('**Script check not passed, 1 open finding:**\n\n- claim 1 (number): "1,200" is in the claim', out)
+        self.assertNotIn("Do not rely", out)
+        self.assertNotIn("Script check passed", out)
+
+    def test_every_open_finding_is_named(self):
+        data = ledger()
+        data["claims"][0]["fix"] = "The network had 1,150 stations at the end of 2025"
+        data["claims"][3]["tried"] = []
+        out = self.render("--allow-unverified", data=data)[1]
+        self.assertIn("3 open findings", out)
+        for part in ('- claim 1 (number): "1,150"', '- claim 1 (number): "2025"', "- claim 4 (tried): "):
+            self.assertIn(part, out)
+        svg = self.render("--allow-unverified", "--format", "svg", data=data)[1]
+        for part in ("3 OPEN FINDINGS", "claim 1: number", "claim 4: tried"):
+            self.assertIn(part, svg)
+
+    def test_the_skill_says_what_to_do_with_a_wrong_finding(self):
+        text = read(SKILL + "/SKILL.md")
+        self.assertIn("If a finding is demonstrably wrong", text)
+        self.assertIn("--allow-unverified", text)
 
     def test_hints_context_and_failed_pages_are_shown(self):
         data = ledger()
@@ -271,6 +371,25 @@ class Report(unittest.TestCase):
         out = self.render(data=data)[1]
         self.assertIn("confirmed (summary only)", out)
         self.assertIn("rest on a summary", out)
+
+    def test_new_numbers_from_a_summary_are_marked(self):
+        data = ledger()
+        data["claims"][0]["sources"][0].update(evidence="summary", quotes=[])
+        data["claims"][0]["reason"] = "The page counts 1,140 stations, 25 of them new."
+        hint(evidence="summary", quotes=[], text="The rate was 11.9 % in 2025.")(data)
+        code, out, err = self.render(data=data)
+        self.assertEqual(code, 0, err)
+        for part in (
+                "| differs (summary only) |",
+                'The network had 1,140 stations at the end of 2024<br>("1,140" is from a summary, check the page) |',
+                "- After: The network had 1,140 stations at the end of 2024.\n",
+                '- Note: "1,140" and "25" are from a summary, check the page\n',
+                '("11.9 %" and "2025" are from a summary, check the page)'):
+            self.assertIn(part, out)
+
+    def test_differs_summary_only_is_documented(self):
+        for name in ("SKILL.md", "references/ledger.md"):
+            self.assertIn("differs (summary only)", read(SKILL + "/" + name))
 
     def test_svg_is_valid_xml(self):
         import xml.dom.minidom

@@ -37,6 +37,7 @@ SCALE = (
     r"(?:thousand|million|billion|trillion|mn|bn|tn|"
     r"tausend|tsd\.?|millionen|mio\.?|milliarden?|mrd\.?|billionen)"
 )
+ORDINAL_DE = r"(?:zweite|dritte|vierte|f\u00fcnfte|sechste|siebte|achte|neunte|zehnte|zwanzigste|hundertste)[nrsm]?"
 CURRENCY_SIGN = r"[\u20ac$\u00a3\u00a5]"
 CURRENCY_WORD = (
     r"(?:euros?|dollars?|pounds?|francs?|cents?|yen|EUR|USD|GBP|CHF|JPY|SEK|NOK|DKK|PLN|"
@@ -110,6 +111,13 @@ NUMERIC = [
     ("number", re.compile(
         r"\b(?:a\s|one\s|two\s|three\s|ein\s|zwei\s)?(?:half|third|thirds|quarters?|fifths?|tenths?|"
         r"drittel|viertel|f\u00fcnftel|h\u00e4lfte)\s(?:of|der|des|aller)\b", I)),
+    ("number", re.compile(  # "every second company", "jedes zweite Unternehmen"; not "every second counts"
+        r"\bevery\s(?:second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|twentieth|hundredth|"
+        r"\d+(?:nd|rd|th)|(?<!unlike every )other)\b(?!\s(?:counts|of)\b)(?=\s\w)|"
+        r"\bjede(?:[nrsm]|[*:_/]r)?\s(?:" + ORDINAL_DE + r"\b|\d+\.(?=\s\w))", I)),
+    ("number", re.compile(
+        r"\b(?:(?:one|" + NUM + r")\s(?:in|out\sof)\severy|(?:eine[smnr]|jede[nsm])\s(?:von|aus|unter))\s"
+        r"(?:" + ONE_NUM + r"|" + NUM + r")\b", I)),
     ("number", re.compile(r"\b(?:hundreds|thousands|millions|billions|dozens|tausende|millionen)\s(?:of|von)\b", I)),
     ("number", re.compile(r"\b(?:the\s)?(?:vast\s)?majority\sof\b|\bmehrheit\sder\b", I)),
     ("number", re.compile(L + r"[-+\u2212]?" + NUM + r"(?:[\s\u00a0-]?" + SCALE + r")?(?:\+|\b)", I)),
@@ -136,8 +144,16 @@ WORDS = [
         r"(?:\b(?:the|its|our|their|his|her|world's|europe's|country's)|['\u2019]s)\s"
         r"(?:very\s|world's\s|europe's\s)?first\b(?!\s+(?:step|time|draft|half|quarter|place|thing|line)\b)", I)),
     ("ranking", re.compile(r"\bfirst\s(?:ever|in\sthe\sworld|in\seurope|of\sits\skind|country|company|to)\b", I)),
-    ("ranking", re.compile(r"\b(?:the|our|its)\sonly\b|\bonly\s(?:one|country|company|provider)\b", I)),
-    ("ranking", re.compile(r"\b(?:de[rnms]|die|das)\s(?:erste[nrs]?|einzige[nrs]?)\b|\bweltweit\serste[nrs]?\b", I)),
+    ("ranking", re.compile(
+        r"\b(?:the|our|its|their|his|her|my|your)\s(?:only|sole)\b|['\u2019]s\s(?:only|sole)\b|"
+        r"\bonly\s(?:one|country|company|provider|we)\b", I)),
+    ("ranking", re.compile(r"\b(?:de[rnms]|die|das)\serste[nrs]?\b|\bweltweit\serste[nrs]?\b", I)),
+    ("ranking", re.compile(r"\b(?:(?:de[rnms]|die|das|als)\s)?einzige[nrsm]?\b|\bnur\swir\b", I)),
+    ("ranking", re.compile(  # nobody else: a ranking without a superlative
+        r"\b(?:nobody|no\s?one|none|nothing|nowhere)\selse\b|\bno\sother\s\w+|\bunlike\s(?:every|any|all)\sother\b|"
+        r"\b(?:niemand|keiner|nirgends|nirgendwo|nichts)\s(?:sonst|ander(?:s|e[nrsm]?))\b|"
+        r"\bsonst\s(?:niemand|keine?[nrsm]?|nirgends|nirgendwo)\b|\bkeine?[nrsm]?\sandere[nrsm]?\b|"
+        r"\bau\u00dfer\suns\b", I)),
     ("ranking", re.compile(r"(?:#\s?1\b|\bno\.\s?1\b|\bnumber\sone\b|\bnummer\s(?:eins|1)\b|\btop\s\d+\b)", I)),
     ("ranking", re.compile(
         r"\b(?:the|world's|europe's)\s(?:most|least)\s\w+|\b(?:world|market)[\s-](?:leading|leader)\b|"

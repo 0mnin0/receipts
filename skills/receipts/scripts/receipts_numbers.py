@@ -236,6 +236,15 @@ def missing(claim, evidence, titles="", words=True):
     return result
 
 
+def changed(text, original):
+    """Numbers and dates in the text that do not stand in the original, as raw strings. No rounding here."""
+    numbers, dates = find_numbers(text)
+    old_numbers, old_dates = find_numbers(original)
+    old = {(value, number.unit) for number in old_numbers for value, _ in number.values}
+    result = [n.raw for n in numbers if not any((value, n.unit) in old for value, _ in n.values)]
+    return result + [d[3] for d in dates if not same_date(d, old_dates)]
+
+
 # --- small, safe calculator for derived numbers -----------------------------
 
 def calculate(expression):

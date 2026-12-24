@@ -33,14 +33,15 @@ Texts at the end of the year are full of numbers. We think one wrong number cost
 A language model can invent a source that looks real. So this skill does not ask you to trust the model:
 
 - Only text from a page opened in the same session may be quoted. If no page opens, the status is "no source found". Nothing is filled in from memory.
-- If a tool returns only a summary of a page, the report says "confirmed (summary only)" and asks you to check the line yourself. `WebFetch` in Claude Code [usually does that](https://code.claude.com/docs/en/tools-reference#webfetch-tool-behavior), so there the skill saves the page with `curl` and quotes from the file.
+- If a tool returns only a summary of a page, the report says so in the status, as in "differs (summary only)", marks every new number "from a summary, check the page" and asks you to check the line yourself. `WebFetch` in Claude Code [usually does that](https://code.claude.com/docs/en/tools-reference#webfetch-tool-behavior), so there the skill saves the page with `curl` and quotes from the file.
 - Without web search or a way to open pages, the skill stops and explains how to switch them on.
-- The model writes its results into a ledger, and a script without network access checks that ledger. The report is only printed if it passes:
+- The model writes its results into a ledger, and a script without network access checks that ledger. The report is only printed if it passes. If a finding is demonstrably wrong, the report can still be printed, but then it names every open finding at the top:
 
 | The script checks that | Example of what it stops |
 |---|---|
 | every quote is word for word on the saved page | one digit changed, "4.1 %" cut out of "14.1 %", a lost minus sign |
-| every number in a confirmed claim, fix, reason or hint is in a quoted line | a corrected figure that comes from nowhere |
+| every number in a confirmed claim, fix, reason or hint is in a quoted line, or marked as taken from a summary | a corrected figure that comes from nowhere |
+| each claim keeps the year that counts for it, and takes no other claim's year | the year of the first climb read as the year of the height |
 | the quoted line is about the same region, and is no forecast or upper limit | the euro area rate used as the EU rate |
 | calculated numbers add up from quoted numbers | a wrong sum, million mixed up with billion |
 | no candidate in the text was skipped | a claim dropped because no source turned up |
