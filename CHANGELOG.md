@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-24)
 
-First version, under review before release.
+First version.
 
 - Skill `receipts` in Agent Skills format: list claims, open sources, quote the exact line, give one of five statuses, suggest a fix.
 - References for claim types, sources, scope traps, the ledger and the report format.
