@@ -57,7 +57,7 @@ What no script can check: whether the source itself is right, and whether the qu
 - **You have the document?** Add the file and run the check again. Quotes are matched against it word for word. The report shows the file name with "from a file you supplied", and "Cite as" makes up no address. In Claude Code the file stays on your machine, in the Claude app it stays in the chat. The skill puts no text from it into a web search. As with everything you give Claude, the model does read it.
 - **Page numbers are those of the file.** "PDF page 34" is the 34th page of the PDF. The number printed on the page can differ.
 - **Scans need your eyes.** If a PDF has no text, the script says so. Claude may be able to read the page as an image, but no script can match that quote. The report marks it "read from a scan, check the page".
-- **Tables are recognized only by their pattern.** If a quoted row comes without the line that shows year, unit or region, you get a note, not an error.
+- **Tables are recognized only by their pattern.** If a quoted row comes without the line that shows year, unit or region, you get a note, not an error. No script can tell whether the number was taken from the right column.
 
 ## Installation
 

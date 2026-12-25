@@ -140,5 +140,6 @@ belongs to 2024. Quote both lines, the row first:
 "quotes": ["South 655 688 709", "2022 2023 2024"]
 ```
 
-Count the columns: a missing value or a footnote mark can shift them. If the title of the table shows
+The verifier only sees that the number is in the row, not in which column. So count the columns and name
+the right one in the `reason`; a missing value or a footnote mark can shift them. If the title of the table shows
 the unit and the header the year, quote the one that the claim is more likely to get wrong.
