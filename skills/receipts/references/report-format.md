@@ -23,11 +23,14 @@ order, and add the line "No script has checked the quotes in this report."
      the page of the file and not the printed number, so always with the word "PDF"; for "behind a paywall" the word
      "locked", then title, URL, publisher and the date the page was opened; for a file from the user
      its title and name, never its folder, with "(from a file you supplied)"
+   - exact line: "(not matched by script)" behind a quote that was only read, and "(read from a scan,
+     check the page)" if it was read on the image of a page
    - suggested fix: new numbers that only a summary shows are marked behind the fix, as in
      `("1,140" is from a summary, check the page)`. The mark is not part of the fix.
 4. **Before / After:** one block for every claim with the status differs or outdated: the whole
    sentence before and after the fix, and the reason. Numbers from a summary get a note here, too.
-5. **Good to know:** hints and notes on confirmed claims, such as a newer figure.
+5. **Good to know:** hints and notes on confirmed claims, such as a newer figure, and a note if the
+   quoted line looks like a row of a table without its header.
 6. **No receipt:** for "behind a paywall", "no source found" and "not checkable", the reason and
    what was tried. If anything is behind a paywall, always with this sentence: "The source exists, but
    the part with the number is locked. This does not confirm the number. If you have the document, add

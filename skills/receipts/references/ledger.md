@@ -66,6 +66,7 @@ turns it into the report. Write it once; do not write the report by hand as well
 | `evidence` | always | `checked`: quote matched against the saved page. `read`: you saw the page text itself, but there is no file. `summary`: a tool only told you about the page, see below. |
 | `quotes` | checked, read | Exact lines, 25 words each at most. The first is the line with the number. Add a second one for year, unit or region if the first does not show it. |
 | `page_file` | checked | Saved page, relative to the ledger. HTML or text. |
+| `scan` | line read from an image | `true` if the page is a scan and you read the line on the image. Only with `read`. The report then says "read from a scan, check the page". |
 | `pdf_page` | optional, for a PDF | The page with the first quote, as `receipts_quote_check.py` prints it: the page of the file, counted from 1, not the printed number. For a line on another page, add a second entry for the same source. |
 | `publisher`, `published`, `page_sha256` | optional | For the citation, and to notice a changed file. `published` is the date of the release or, on pages that are updated, of the last update. |
 
@@ -168,6 +169,10 @@ other one a past event, it also reports that year as wrong `context`. In between
 | `sum` | A calculation is wrong or uses unquoted numbers. | Correct it. |
 | `evidence`, `tried`, `reason`, `fix`, `hint`, `source`, `page`, `date`, `status`, `id`, `limit` | Something required is missing or does not fit the status. | Complete it. |
 | `age` | Retrieved longer ago than `--max-age`. | Open the page again. |
+
+A **note** is no finding, and the ledger passes with it. The verifier prints one if a quote looks like a
+row of a table and no second quote shows year, unit or region, and if a PDF quote has no `pdf_page`.
+It knows tables only by their pattern. Add the header line if there is one; `sources.md` has an example.
 
 ## If a finding is demonstrably wrong
 

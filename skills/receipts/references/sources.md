@@ -98,6 +98,11 @@ the PDF directly and set the evidence to `read`.
 the page can differ, because covers and contents pages count too. A text made from a part of the file
 (`pdftotext -f 30 -l 40`) counts from 1 again and gives the wrong page.
 
+**Scans.** If the text is empty or almost empty, the script says that the PDF is probably a scan. If only
+some pages have no text, it names them. Then look at the page as an image, if you can. Set the evidence to
+`read` and add `"scan": true`; the report tells the user to check the page. If you cannot see the page,
+there is no receipt. Do not install a tool for text recognition.
+
 ## A file from the user
 
 The user can add a document, for example one they have paid for. Check the claim against it as described
@@ -111,4 +116,21 @@ in `ledger.md` under "A file from the user".
 ## Tables
 
 A number in a table often has its year and unit in the header. Quote two lines: the row with the
-number, and the header or title that shows year, unit or region.
+number, and the header or title that shows year, unit or region. An example with made-up numbers:
+
+```
+Open stations, number at the end of the year
+                 2022     2023     2024
+North             402      415      431
+South             655      688      709
+```
+
+For "The south had 709 stations in 2024", the row "South 655 688 709" alone does not show that 709
+belongs to 2024. Quote both lines, the row first:
+
+```json
+"quotes": ["South 655 688 709", "2022 2023 2024"]
+```
+
+Count the columns: a missing value or a footnote mark can shift them. If the title of the table shows
+the unit and the header the year, quote the one that the claim is more likely to get wrong.

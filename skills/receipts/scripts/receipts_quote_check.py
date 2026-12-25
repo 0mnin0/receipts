@@ -32,6 +32,8 @@ import sys
 from html.parser import HTMLParser
 
 MAX_BYTES = 40 * 1024 * 1024
+BLANK_PAGE = 5  # a PDF page with fewer words has no text of its own, at most a page number or a stamp
+SCAN = 10  # a PDF with fewer words per page is probably a scan
 CONTEXT = 90
 
 SINGLE_QUOTES = "\u2018\u2019\u201a\u201b\u2032\u00b4`"
@@ -172,6 +174,36 @@ def normalize(text):
 def page_at(page_text, position):
     """The page of the PDF at a position in its text, counted from 1, or None if the text has no page breaks."""
     return page_text.count("\f", 0, position) + 1 if "\f" in page_text else None
+
+
+def _ranges(numbers):
+    """[1, 2, 3, 7] as "1-3, 7"."""
+    parts = []
+    for number in numbers:
+        if parts and parts[-1][1] == number - 1:
+            parts[-1][1] = number
+        else:
+            parts.append([number, number])
+    return ", ".join("%d" % a if a == b else "%d-%d" % (a, b) for a, b in parts)
+
+
+def missing_text(page_text):
+    """Why a line may be missing from the text of a PDF: it is a scan, or some pages have no text. Else None."""
+    if "\f" not in page_text:
+        return None
+    pages = page_text.split("\f")
+    if len(pages) > 1 and not pages[-1].strip():
+        pages.pop()  # the form feed after the last page
+    words = [len(page.split()) for page in pages]
+    if sum(words) < SCAN * len(pages):
+        return ("the PDF has almost no text: %d word%s on %d page%s. It is probably a scan. Look at the page as an "
+                'image; if you can read the line there, the evidence is "read", with "scan": true'
+                % (sum(words), "" if sum(words) == 1 else "s", len(pages), "" if len(pages) == 1 else "s"))
+    blank = [number for number, count in enumerate(words, start=1) if count < BLANK_PAGE]
+    if blank:
+        return "PDF page%s %s ha%s no text or hardly any. If the line should be there, look at the page as an image" % (
+            "" if len(blank) == 1 else "s", _ranges(blank), "s" if len(blank) == 1 else "ve")
+    return None
 
 
 def _cut(page, start, end):
@@ -315,6 +347,7 @@ def main(argv=None):
     except PageError as error:
         print("error: %s" % error, file=sys.stderr)
         return 2
+    gap = missing_text(page["text"])
     if args.find:
         found = pages_and_lines_with(page["text"], args.find)
         lines = [line for _, line in found]
@@ -322,11 +355,15 @@ def main(argv=None):
             data = {"page": args.page, "title": page["title"], "lines": lines}
             if page_at(page["text"], 0):
                 data["pdf_pages"] = [number for number, _ in found]
+            if gap and not found:
+                data["note"] = gap
             print(json.dumps(data, indent=2, ensure_ascii=False))
         else:
             print("title: %s" % (page["title"] or "-"))
             print("\n".join("- %s%s" % ("PDF page %d: " % number if number else "", line) for number, line in found)
                   or "No line contains: %s" % args.find)
+            if gap and not found:
+                print("  note: %s" % gap)
         return 0 if lines else 1
     if not normalize(args.quote or ""):
         print("error: the quote is empty", file=sys.stderr)
@@ -335,6 +372,8 @@ def main(argv=None):
     if args.json:
         if not page_at(page["text"], 0):
             del result["pdf_pages"]
+        if gap and not result["found"]:
+            result["note"] = gap
         result.update(page=args.page, title=page["title"], sha256=page["sha256"], page_words=page["words"])
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif result["found"]:
@@ -349,7 +388,9 @@ def main(argv=None):
             print("  closest: %s" % result["closest"])
             for change in result["differences"]:
                 print("  quote has \"%s\", page has \"%s\"" % (change["quote"], change["page"]))
-        if page["words"] < 60:
+        if gap:
+            print("  note: %s" % gap)
+        elif page["words"] < 60:
             print("  note: the page text has only %d words. It may be a cookie or error page." % page["words"])
     return 0 if result["found"] else 1
 

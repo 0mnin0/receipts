@@ -128,6 +128,92 @@ class PageNumber(Case):
         self.assertIn('\nExample Agency, "Network report 2024", 2025, PDF pages 2, 3\n', out)
 
 
+SCAN = "\f" * 12
+STAMPED = "Example Library, 2019\n\f" * 12
+ONE_BLANK = "%s It is a long page with more than enough words to count as text.\n\f\f%s Methods and notes follow.\n\f" % (
+    STATIONS, STATIONS)
+
+
+class Scan(Case):
+    def message(self, text, *args):
+        with tempfile.TemporaryDirectory() as folder:
+            return run(QUOTE, write(folder, "report.txt", text), *(args or (STATIONS,)))
+
+    def test_no_text(self):
+        for args in ((STATIONS,), ("--find", "stations"), (STATIONS, "--json"), ("--find", "stations", "--json")):
+            code, out, _ = self.message(SCAN, *args)
+            self.assertEqual(code, 1)
+            self.assertIn("almost no text: 0 words on 12 pages. It is probably a scan", out)
+
+    def test_almost_no_text(self):
+        code, out, _ = self.message(STAMPED)
+        self.assertEqual(code, 1)
+        self.assertIn("probably a scan", out)
+        self.assertNotIn("cookie", out)
+        finding, = self.verify(from_pdf(2), STAMPED).findings
+        self.assertEqual(finding["code"], "quote")
+        self.assertIn("probably a scan", finding["message"])
+
+    def test_one_blank_page_is_no_error(self):
+        self.assertEqual(self.message(ONE_BLANK)[0], 0)
+        self.assertNotIn("note", self.message(ONE_BLANK)[1])
+        self.assertEqual(self.codes(from_pdf(3), ONE_BLANK), set())
+        self.assertFalse([n for n in self.verify(from_pdf(3), ONE_BLANK).notes if "scan" in n or "no text" in n])
+
+    def test_blank_pages_are_named_if_the_line_is_missing(self):
+        out = self.message(ONE_BLANK, "1,150 stations were open")[1]
+        self.assertIn("PDF page 2 has no text or hardly any", out)
+        self.assertNotIn("probably a scan", out)
+        full = "word " * 200 + "\n\f"
+        self.assertIn("PDF pages 2-4, 6 have no text", qc.missing_text(full + "\f\f7\n\f" + full + "\f" + full))
+        self.assertIsNone(qc.missing_text(full * 3))
+
+    def test_text_without_page_breaks_is_no_scan(self):
+        self.assertIsNone(qc.missing_text(""))
+        self.assertIn("cookie", self.message("Please accept.")[1])
+
+    def test_a_line_read_from_a_scan_is_marked(self):
+        data = from_pdf(2, evidence="read", scan=True)
+        code, out, err = self.render(data, text=SCAN)
+        self.assertEqual(code, 0, err)
+        self.assertIn('public." (read from a scan, check the page) |', out)
+        self.assertIn("1 PDF page number not checked", out)
+        self.assertEqual(self.codes(from_pdf(2, scan=True)), {"evidence"})
+
+
+class Table(Case):
+    def notes(self, *quotes):
+        data = ledger()
+        data["claims"][0]["sources"][0].update(evidence="read", quotes=list(quotes))
+        result = rv.verify(data, ".", None, pages=False)
+        self.assertFalse([f for f in result.findings if f["code"] != "number"])
+        return [n for n in result.notes if "row of a table" in n]
+
+    def test_row_without_header(self):
+        for row in ("South 655 688 709", "EU (27 countries)  6.0  6.1  6.2 b", "\u00d6sterreich 4,9 5,1",
+                    "Total employment 4 512 4 533", "AT;4.9;5.1;5.3", "AT,A,4.9,5.1,5.3"):
+            self.assertEqual(len(self.notes(row)), 1, row)
+        self.assertEqual(len(self.notes("South 655 688 709", "North 402 415 431")), 1)
+
+    def test_row_with_header(self):
+        for header in ("2022 2023 2024", "Open stations, in thousands", "Unemployment rate, %", "Germany"):
+            self.assertEqual(self.notes("South 655 688 709", header), [], header)
+
+    def test_sentences_and_single_values_are_no_rows(self):
+        for line in ("The error rate was 14.1 % in 2023 and 12.4 % in 2024.", "In 2024, 1,140 stations were open.",
+                     "It counted 1 140 stations and 12 lines.", "Stations open: 1 140", "Persons employed 450 000", "2024 450.4 million",
+                     "Between 10 and 20 people came."):
+            self.assertEqual(self.notes(line), [], line)
+
+    def test_it_is_a_note_in_the_report_and_no_finding(self):
+        data = from_pdf(1, quotes=["North 1,140 1,200"])
+        data["claims"][0]["fix"] = "The network had 1,140 stations"
+        code, out, err = self.render(data, text="North 1,140 1,200\n\f")
+        self.assertEqual(code, 0, err)
+        self.assertIn("- #1: a quoted line looks like a row of a table, but no second line shows year, unit or region. "
+                      "Check them on the page.", out)
+
+
 @unittest.skipUnless(shutil.which("pdftotext"), "pdftotext is not installed")
 class RealPdf(Case):
     def convert(self, *content):
@@ -142,6 +228,9 @@ class RealPdf(Case):
         self.assertEqual(pages(STATIONS, text), [3])
         self.assertEqual(self.codes(from_pdf(3), text), set())
         self.assertEqual(self.codes(from_pdf(1), text), {"pdf_page"})
+
+    def test_pages_without_text(self):
+        self.assertIn("0 words on 3 pages. It is probably a scan", qc.missing_text(self.convert([], [], [])))
 
 
 if __name__ == "__main__":

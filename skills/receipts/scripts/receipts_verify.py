@@ -51,6 +51,12 @@ RANKS = ("primary", "secondary")
 ORIGINS = ("web", "user_file")
 MAX_CLAIMS = 15
 MAX_QUOTE_WORDS = 25
+TABLE_ROW = "a quoted line looks like a row of a table, but no second line shows year, unit or region"
+UNIT = re.compile(r"%|\b(?:per|percent|percentage|prozent|thousands?|tausend|millions?|millionen|mio|billions?|milliarden|"
+                  r"mrd|euros?|EUR|USD|dollars?|units?|einheit|number|anzahl|kg|tonnes?|tonnen|km|years|jahre|hours|"
+                  r"stunden|index)\b|[\u20ac$\u00a3]", re.IGNORECASE)
+# "4 512" is one value, but "655 688 709" is most likely three
+THOUSANDS = re.compile(r"(?<![\d.,])(?:\d{1,2}(?:[ \u00a0\u202f]\d{3})+|\d{3}[ \u00a0\u202f]\d{3}(?!\s\d{3}))(?![\d.,]*\d)")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 WEB_ADDRESS = re.compile(r"^https?://[^\s/]+\.[^\s/]+")
 
@@ -131,6 +137,38 @@ def is_user_file(source):
 def bare_name(path):
     """The file name without its folders. A folder can hold the name of a person or a project."""
     return re.split(r"[\\/]", _text(path).rstrip("\\/"))[-1]
+
+
+def _tokens(line):
+    line = THOUSANDS.sub(lambda m: re.sub(r"\s", "", m.group(0)), line.strip())
+    return [t for t in re.split(r"[\s;|]+" if re.search(r"[\s;|]", line) else ",", line) if t]
+
+
+def is_table_row(line):
+    """True if a quoted line looks like a row of a table: values side by side and hardly any words around them.
+
+    It knows only the pattern. Years do not count as values, so "2024 450.4 million" is no row.
+    """
+    run = best = 0
+    after = 0  # words behind the longest run of values
+    for token in _tokens(line):
+        if re.search(r"\d", token) and not re.search(r"[^\W\d_]{2}", token):
+            run += not re.fullmatch(r"(?:1[5-9]|20)\d\d", token)
+            if run > best:
+                best, after = run, 0
+        elif re.search(r"[^\W\d_]{2}", token):
+            run = 0
+            after += 1
+    return best >= 2 and after <= 1
+
+
+def row_without_header(claim):
+    """True if a quoted table row has no second line that shows year, unit or region."""
+    quotes = [q for s in claim.get("sources") or [] for q in s.get("quotes") or []]
+    rows = [q for q in quotes if is_table_row(q)]
+    headers = [q for q in quotes if receipts_numbers.find_dates(q)[0] or q not in rows and (
+        UNIT.search(q) or receipts_scope.regions(q))]
+    return any(all(header == row for header in headers) for row in rows)
 
 
 def counts(ledger):
@@ -246,6 +284,8 @@ class Verifier:
             self.add("fix", where, 'a suggested "fix" is missing')
         for number, hint in enumerate(claim.get("hints") or [], start=1):
             self.check_hint("%s, hint %d" % (where, number), hint)
+        if row_without_header(claim):
+            self.notes.append("%s: %s. Quote the header as well." % (where, TABLE_ROW))
         self.check_numbers(where, claim)
 
     def check_blocked(self, where, claim):
@@ -333,6 +373,8 @@ class Verifier:
         if evidence not in EVIDENCE:
             self.add("evidence", where, '"evidence" must be checked, read or summary')
             return
+        if source.get("scan") and evidence != "read":
+            self.add("evidence", where, '"scan" means that you read the line on an image of the page. The evidence is "read".')
         if evidence == "summary":
             if quotes:
                 self.add("quote", where, "a summary is not a quotation; leave \"quotes\" empty")
@@ -403,6 +445,9 @@ class Verifier:
             message = 'quote not on the page: "%s" (%s)' % (quote, result["reason"])
             if result["closest"]:
                 message += '; closest: "%s"' % result["closest"]
+            gap = quote_check.missing_text(page["text"])
+            if gap:
+                message += "; %s" % gap
             self.add("quote", where, message)
 
     # --- numbers ---

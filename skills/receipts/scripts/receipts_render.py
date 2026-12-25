@@ -90,13 +90,20 @@ def source_cell(claim):
     return "<br>".join(lines) or "-"
 
 
+def read_mark(source):
+    """What to say about a quote that no script has matched."""
+    if source["evidence"] != "read":
+        return ""
+    return " (read from a scan, check the page)" if source.get("scan") else " (not matched by script)"
+
+
 def quote_cell(claim):
     lines = []
     for source in claim.get("sources") or []:
         if source["evidence"] == "summary":
             lines.append("no exact line: the tool returned a summary")
         for quote in source.get("quotes") or []:
-            lines.append('"%s"' % cell(quote) + (" (not matched by script)" if source["evidence"] == "read" else ""))
+            lines.append('"%s"' % cell(quote) + read_mark(source))
     return "<br>".join(lines) or "-"
 
 
@@ -193,7 +200,8 @@ def render_md(ledger, result, text=None):
             quotes = " ".join('"%s"' % " ".join(q.split()) for q in hint.get("quotes") or [])
             notes.append("- #%d: %s Source: %s%s" % (
                 claim["id"], " ".join(hint["text"].split()), ", ".join(filter(None, (link(hint), pdf_page(hint)))),
-                ": " + quotes if quotes else bracket(result.summary_mark(hint, "text") or "summary only")))
+                ": " + quotes + read_mark(hint) if quotes else bracket(result.summary_mark(hint, "text") or "summary only")))
+    notes += ["- #%d: %s. Check them on the page." % (c["id"], rv.TABLE_ROW) for c in claims if rv.row_without_header(c)]
     if notes:
         out += ["", "## Good to know", ""] + notes
     open_claims = [c for c in claims if c["status"] not in rv.SOURCED]
