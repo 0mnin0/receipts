@@ -29,7 +29,7 @@ order, and add the line "No script has checked the quotes in this report."
      `("1,140" is from a summary, check the page)`. The mark is not part of the fix.
 4. **Before / After:** one block for every claim with the status differs or outdated: the whole
    sentence before and after the fix, and the reason. Numbers from a summary get a note here, too.
-5. **Good to know:** hints and notes on confirmed claims, such as a newer figure, and a note if the
+5. **Good to know:** hints on any claim, such as a newer figure, notes on confirmed claims, and a note if the
    quoted line looks like a row of a table without its header.
 6. **No receipt:** for "behind a paywall", "no source found" and "not checkable", the reason and
    what was tried. If anything is behind a paywall, always with this sentence: "The source exists, but

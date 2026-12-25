@@ -160,6 +160,12 @@ def ids(claims):
     return ", ".join("#%d" % c["id"] for c in claims)
 
 
+def shortened(text, width=80):
+    """The author's words, cut at a space if they are long."""
+    lines = wrap(text, width)
+    return lines[0] + (" ..." if lines[1:] else "")
+
+
 def locked_block(claims):
     locked = [c for c in claims if c["status"] == rv.PAYWALL]
     return ["**Behind a paywall (%s):** %s" % (ids(locked), LOCKED), ""] if locked else []
@@ -194,8 +200,7 @@ def render_short(ledger, result, text=None):
 
     names = {"confirmed": "Confirmed", "not checkable": "Not checkable"}
     for status, name in names.items():
-        listed = ["#%d %s" % (c["id"], " ".join((c.get("label") or wrap(c["claim"], 60)[0]).split()))
-                  for c in claims if c["status"] == status]
+        listed = ["#%d %s" % (c["id"], shortened(c["claim"])) for c in claims if c["status"] == status]
         if listed:
             out += ["%s: %s" % (name, "; ".join(listed)), ""]
     limits = []

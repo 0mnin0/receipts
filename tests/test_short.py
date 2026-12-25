@@ -45,6 +45,11 @@ class Short(unittest.TestCase):
         for part in ("Please note", "| # |", "Cite as", "Tried", "Before"):
             self.assertNotIn(part, out)
 
+    def test_confirmed_claims_keep_their_number(self):
+        data = ledger()
+        data["claims"][1]["label"] = "Error rate"
+        self.assertIn("Confirmed: #2 The error rate was 12.4% in 2024; #3", self.render(data)[1])
+
     def test_no_source(self):
         out = self.render(ledger())[1]
         self.assertIn("**#4, no source found:** A new study found that 80 percent of riders are happy.\n"
