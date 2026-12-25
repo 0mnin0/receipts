@@ -13,7 +13,8 @@ model. This script does not trust it. It checks, without any network access:
   context    a year or date that counts for a claim is not lost when the sentence is split,
              and the year of a past event is not hung on a claim about the present
   sums       every derived number is recomputed from quoted numbers
-  status     every status has the evidence it needs, and no more than that
+  status     every status has the evidence it needs, and no more than that; "behind a paywall"
+             needs the publisher's page and a search for the same data in the open
   age        receipts older than --max-age days are reported
 
 What it cannot check: whether the source is right, and whether the quoted line
@@ -41,13 +42,15 @@ import receipts_numbers  # noqa: E402
 import receipts_quote_check as quote_check  # noqa: E402
 import receipts_scope  # noqa: E402
 
-STATUSES = ("confirmed", "differs", "outdated", "no source found", "not checkable")
+PAYWALL = "behind a paywall"
+STATUSES = ("confirmed", "differs", "outdated", PAYWALL, "no source found", "not checkable")
 SOURCED = ("confirmed", "differs", "outdated")
 EVIDENCE = ("checked", "read", "summary")
 RANKS = ("primary", "secondary")
 MAX_CLAIMS = 15
 MAX_QUOTE_WORDS = 25
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+WEB_ADDRESS = re.compile(r"^https?://[^\s/]+\.[^\s/]+")
 
 
 class LedgerError(Exception):
@@ -79,6 +82,8 @@ def load_ledger(path):
             entries = claim.get(key, [])
             if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
                 raise LedgerError('"%s" must be a list of objects in every claim' % key)
+        if not isinstance(claim.get("blocked") or {}, dict):
+            raise LedgerError('"blocked" must be an object')
         for source in claim.get("sources", []) + claim.get("hints", []):
             quotes = source.get("quotes", [])
             if not isinstance(quotes, list) or not all(isinstance(q, str) for q in quotes):
@@ -122,9 +127,9 @@ def counts(ledger):
 
 def headline(ledger):
     n = counts(ledger)
-    return "%d claims checked: %d confirmed, %d differ, %d outdated, %d no source found, %d not checkable" % (
-        len(ledger["claims"]), n["confirmed"], n["differs"], n["outdated"],
-        n["no source found"], n["not checkable"])
+    return ("%d claims checked: %d confirmed, %d differ, %d outdated, %d behind a paywall, %d no source found, "
+            "%d not checkable" % (len(ledger["claims"]), n["confirmed"], n["differs"], n["outdated"], n[PAYWALL],
+                                  n["no source found"], n["not checkable"]))
 
 
 def _parse_date(value):
@@ -221,11 +226,43 @@ class Verifier:
         if status == "no source found" and not any(
                 _text(t.get("query")) or t.get("opened") or t.get("failed") for t in claim.get("tried") or []):
             self.add("tried", where, 'show the work: list searches and opened pages under "tried"')
+        if status == PAYWALL:
+            self.check_blocked(where, claim)
+        elif claim.get("blocked"):
+            self.add("blocked", where, '"blocked" belongs only to the status "%s"' % PAYWALL)
         if status in ("differs", "outdated") and not _text(claim.get("fix")):
             self.add("fix", where, 'a suggested "fix" is missing')
         for number, hint in enumerate(claim.get("hints") or [], start=1):
             self.check_hint("%s, hint %d" % (where, number), hint)
         self.check_numbers(where, claim)
+
+    def check_blocked(self, where, claim):
+        """The locked source must be known, and the same data must have been searched for in the open."""
+        blocked = claim.get("blocked") or {}
+        missing = [key for key in ("url", "title", "publisher", "retrieved") if not _text(blocked.get(key))]
+        if missing:
+            self.add("blocked", where, 'name the locked source under "blocked": %s missing. If no page of the publisher '
+                     'shows that it exists, the status is "no source found".' % ", ".join(missing))
+        if _text(blocked.get("url")) and not WEB_ADDRESS.match(_text(blocked.get("url"))):
+            self.add("blocked", where, "needs the full URL of the publisher's page")
+        if _text(blocked.get("retrieved")):
+            self.check_retrieved(where, blocked)
+        if self.pages and _text(blocked.get("page_file")) and _text(blocked.get("title")):
+            page = self.load(where, blocked)
+            if page and not quote_check.find_quote(page["title"] + "\n" + page["text"], blocked["title"])["found"]:
+                self.add("blocked", where, 'the title "%s" is not on the saved page of the publisher' % blocked["title"])
+        if not any(_text(t.get("query")) for t in claim.get("tried") or []):
+            self.add("tried", where, 'show under "tried" that you searched for the same data in a source open to everyone')
+
+    def check_retrieved(self, where, source):
+        retrieved = _parse_date(source.get("retrieved"))
+        if retrieved is None:
+            self.add("date", where, '"retrieved" must be a date like 2026-01-31')
+        elif retrieved > self.today + datetime.timedelta(days=1):
+            self.add("date", where, "retrieval date %s is in the future" % retrieved)
+        elif self.max_age is not None and (self.today - retrieved).days > self.max_age:
+            self.add("age", where, "retrieved %d days ago (limit %d); open the page again"
+                     % ((self.today - retrieved).days, self.max_age))
 
     def check_hint(self, where, hint):
         """A hint is a small claim of its own: it needs a text, a source and a quote."""
@@ -243,20 +280,13 @@ class Verifier:
 
     def check_source(self, where, source):
         url = _text(source.get("url"))
-        if not re.match(r"^https?://[^\s/]+\.[^\s/]+", url):
+        if not WEB_ADDRESS.match(url):
             self.add("source", where, "needs the full URL of the opened page")
         if not _text(source.get("title")):
             self.add("source", where, "needs the page title")
         if source.get("rank") not in RANKS:
             self.add("source", where, '"rank" must be primary or secondary')
-        retrieved = _parse_date(source.get("retrieved"))
-        if retrieved is None:
-            self.add("date", where, '"retrieved" must be a date like 2026-01-31')
-        elif retrieved > self.today + datetime.timedelta(days=1):
-            self.add("date", where, "retrieval date %s is in the future" % retrieved)
-        elif self.max_age is not None and (self.today - retrieved).days > self.max_age:
-            self.add("age", where, "retrieved %d days ago (limit %d); open the page again"
-                     % ((self.today - retrieved).days, self.max_age))
+        self.check_retrieved(where, source)
         published = _parse_date(source.get("published"))
         if published and published > self.today + datetime.timedelta(days=1):
             self.add("date", where, "publication date %s is in the future" % published)
@@ -274,6 +304,20 @@ class Verifier:
         for quote in quotes:
             self.check_quote(where, source, evidence, quote)
 
+    def load(self, where, source):
+        """The saved page of a source, or None and a finding if it cannot be read."""
+        path = os.path.join(self.base, _text(source.get("page_file")))
+        if path not in self._cache:
+            try:
+                self._cache[path] = quote_check.load_page(path)
+            except quote_check.PageError as error:
+                self._cache[path] = str(error)
+        page = self._cache[path]
+        if isinstance(page, str):
+            self.add("page", where, page)
+            return None
+        return page
+
     def check_quote(self, where, source, evidence, quote):
         words = len(quote.split())
         if words > MAX_QUOTE_WORDS:
@@ -290,15 +334,8 @@ class Verifier:
         if not name:
             self.add("page", where, 'evidence "checked" needs the saved page in "page_file"')
             return
-        path = os.path.join(self.base, name)
-        if path not in self._cache:
-            try:
-                self._cache[path] = quote_check.load_page(path)
-            except quote_check.PageError as error:
-                self._cache[path] = str(error)
-        page = self._cache[path]
-        if isinstance(page, str):
-            self.add("page", where, page)
+        page = self.load(where, source)
+        if page is None:
             return
         expected = _text(source.get("page_sha256"))
         if expected and expected.lower() != page["sha256"]:
@@ -353,7 +390,7 @@ class Verifier:
                          "shows it, or change the status." % raw)
         fix = _text(claim.get("fix"))
         if fix:
-            if status in ("no source found", "not checkable"):
+            if status not in SOURCED:
                 known, titles = wording, ""
             missing = receipts_numbers.missing(fix, known, titles)
             if rests_on_summary(claim):

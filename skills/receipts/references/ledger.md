@@ -45,11 +45,12 @@ turns it into the report. Write it once; do not write the report by hand as well
 | `id` | always | 1, 2, 3 ... |
 | `claim` | always | The author's exact words, copied from the text. |
 | `context` | if needed | Words from elsewhere in the text that the claim depends on, such as "In 2024". Copied exactly. One string, or a list: `["In 2024", "in the EU"]`. |
-| `status` | always | `confirmed`, `differs`, `outdated`, `no source found` or `not checkable` |
+| `status` | always | `confirmed`, `differs`, `outdated`, `behind a paywall`, `no source found` or `not checkable` |
 | `reason` | all except confirmed | One sentence. Its numbers must be in a quote or in the claim itself, with their unit. The script does not check numbers written as words here, so do not write "two years less" without a `derived` entry. On a confirmed claim the field is optional and appears under "Good to know". |
 | `fix` | differs, outdated | The words that replace exactly the words in `claim`, in the author's style. The report puts them into the full sentence, so check that it still reads well. |
-| `sources` | confirmed, differs, outdated | At least one opened page. Must be empty for the other two. |
-| `tried` | no source found | `[{"query": "...", "opened": ["https://..."], "failed": ["https://..."]}]`. Shows the work, and which pages did not open. |
+| `sources` | confirmed, differs, outdated | At least one opened page. Must be empty for the other three. |
+| `blocked` | behind a paywall | The locked source, see below. Not allowed with any other status. |
+| `tried` | no source found, behind a paywall | `[{"query": "...", "opened": ["https://..."], "failed": ["https://..."]}]`. Shows the work, and which pages did not open. Behind a paywall, it needs at least one `query` for the same data. |
 | `hints` | optional | What the user should know although the status stays, such as a newer figure. `text` plus all fields of a source, with its own quote. |
 | `scope_note` | optional | Why the scope matches although the verifier reports `scope`. The report prints it. Use it only if the finding is wrong, for example because the source uses two names for the same region. |
 | `derived` | if you calculated | `[{"calculation": "(6 - 4) / 4 * 100", "result": "50 percent"}]`. Every number in it must be in a quote, except 1 and 100, so it does not work with a summary. |
@@ -65,6 +66,31 @@ turns it into the report. Write it once; do not write the report by hand as well
 | `quotes` | checked, read | Exact lines, 25 words each at most. The first is the line with the number. Add a second one for year, unit or region if the first does not show it. |
 | `page_file` | checked | Saved page, relative to the ledger. HTML or text. |
 | `publisher`, `published`, `page_sha256` | optional | For the citation, and to notice a changed file. `published` is the date of the release or, on pages that are updated, of the last update. |
+
+## Behind a paywall
+
+The status says: we know which source it is, but could not read it. It says nothing about the number.
+`sources` stays empty, because nobody has read the line.
+
+```json
+"status": "behind a paywall",
+"reason": "The report exists, but its tables are for subscribers only.",
+"blocked": {
+  "url": "https://example.org/reports/network-2025",
+  "title": "Network report 2025",
+  "publisher": "Example Network Agency",
+  "retrieved": "2026-01-31",
+  "page_file": "pages/7.html"
+},
+"tried": [{ "query": "Example Network Agency stations 2025", "opened": ["https://example.org/news"] }]
+```
+
+`url`, `title`, `publisher` and `retrieved` are needed. They come from the opened page of the
+publisher, not from a search result. `page_file` is optional: if you saved that page, name it here,
+and the verifier checks that the title is on it.
+
+If the number stands in an open summary or press release of the same publisher, that is a normal
+source with a normal status. Say in the `reason` or in a hint that it is the short version.
 
 ## When a tool returned only a summary
 
@@ -107,8 +133,17 @@ other one a past event, it also reports that year as wrong `context`. In between
 | `scope` | The quoted line with that number is about another region, is a forecast, or gives an upper limit. | Usually the status is "differs". |
 | `context` | The sentence gives a year that counts for this claim, but got lost when it was split. Or the `context` holds the year of another claim. | Add those words as `context`, or take them out. |
 | `set_aside` | The passage is too short to be unique. | Copy more of the sentence. |
+| `blocked` | The locked source is not named in full, its title is not on the saved page, or the field stands with another status. | Complete it from the publisher's page. If there is no such page: "no source found". |
 | `sum` | A calculation is wrong or uses unquoted numbers. | Correct it. |
 | `evidence`, `tried`, `reason`, `fix`, `hint`, `source`, `page`, `date`, `status`, `id`, `limit` | Something required is missing or does not fit the status. | Complete it. |
 | `age` | Retrieved longer ago than `--max-age`. | Open the page again. |
 
-If a finding is demonstrably wrong, do not work around it. Step 6 in `SKILL.md` says what to do.
+## If a finding is demonstrably wrong
+
+The script reads words, not meaning. A finding is wrong only if you can name the words in the text or
+on the page that prove it. `quote`, `page` and `blocked` findings never are: there, the receipt is missing.
+
+- Do not add or change anything just to silence the finding.
+- For `scope`, explain it in `scope_note`.
+- For all others, print the report with `--allow-unverified`. It names every open finding at the top.
+  Say below the report, for each one, which words prove it wrong, and let the user decide.

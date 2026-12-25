@@ -28,6 +28,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import receipts_extract  # noqa: E402
 import receipts_verify as rv  # noqa: E402
 
+LOCKED = ("The source exists, but the part with the number is locked. This does not confirm the number. "
+          "If you have the document, add the file and run the check again.")
 CLOSING = "Checked on %s. Sources can change; open the links before you publish."
 
 
@@ -50,12 +52,19 @@ def cite(source):
     return "%s, %s (retrieved %s)" % (", ".join(parts), source["url"].strip(), source["retrieved"])
 
 
+def link(source):
+    title = cell(source["title"]).replace("[", "\\[").replace("]", "\\]")
+    return "[%s](<%s>)" % (title, source["url"].strip().replace("|", "%7C").replace(">", "%3E"))
+
+
 def source_cell(claim):
-    lines = []
-    for source in claim.get("sources") or []:
-        title = cell(source["title"]).replace("[", "\\[").replace("]", "\\]")
-        lines.append("[%s](<%s>), retrieved %s, %s" % (
-            title, source["url"].strip().replace("|", "%7C").replace(">", "%3E"), source["retrieved"], source["rank"]))
+    lines = ["%s, retrieved %s, %s" % (link(source), source["retrieved"], source["rank"])
+             for source in claim.get("sources") or []]
+    if claim["status"] == rv.PAYWALL:
+        blocked = claim["blocked"]
+        lines.append("locked: %s, %s, page opened %s%s" % (
+            link(blocked), cell(blocked["publisher"]), blocked["retrieved"],
+            "" if blocked.get("page_file") else " (title not matched by script)"))
     return "<br>".join(lines) or "-"
 
 
@@ -165,7 +174,7 @@ def render_md(ledger, result, text=None):
                 ": " + quotes if quotes else bracket(result.summary_mark(hint, "text") or "summary only")))
     if notes:
         out += ["", "## Good to know", ""] + notes
-    open_claims = [c for c in claims if c["status"] in ("no source found", "not checkable")]
+    open_claims = [c for c in claims if c["status"] not in rv.SOURCED]
     if open_claims:
         out += ["", "## No receipt", ""]
         for claim in open_claims:
@@ -177,6 +186,9 @@ def render_md(ledger, result, text=None):
                 tried += ["opened <%s>" % url for url in attempt.get("opened") or []]
                 tried += ["could not open <%s>" % url for url in attempt.get("failed") or []]
             out.append(line + (" Tried: %s." % "; ".join(tried) if tried else ""))
+        locked = ["#%d" % c["id"] for c in claims if c["status"] == rv.PAYWALL]
+        if locked:
+            out += ["", "**Behind a paywall (%s):** %s" % (", ".join(locked), LOCKED)]
     if ledger.get("later"):
         out += ["", "## Not checked in this pass", ""]
         out += ["- %s" % " ".join(e.get("text", "").split()) for e in ledger["later"]]
@@ -200,7 +212,7 @@ WIDTH = 480
 MARGIN = 30
 PAPER, INK, FAINT = "#fbfaf6", "#1d1d1b", "#6b6a64"
 COLORS = {"confirmed": "#1b6b3a", "differs": "#b3261e", "outdated": "#8a5a00",
-          "no source found": "#5b2a86", "not checkable": "#5f5e58"}
+          "behind a paywall": "#1f5a8c", "no source found": "#5b2a86", "not checkable": "#5f5e58"}
 
 
 def wrap(text, width):
@@ -257,7 +269,8 @@ def render_svg(ledger, result, _text=None):
                 y += 17
             text(MARGIN + 28, line)
         y += 18
-        origin = ", ".join(dict.fromkeys(host(s["url"]) for s in claim.get("sources") or [])) or "-"
+        origins = (claim.get("sources") or []) + ([claim["blocked"]] if claim["status"] == rv.PAYWALL else [])
+        origin = ", ".join(dict.fromkeys(host(s["url"]) for s in origins)) or "-"
         text(MARGIN + 28, origin if len(origin) < 34 else origin[:31] + "...", 11, FAINT)
         text(right, label(claim).upper(), 12, color, "end", "bold")
     y += 20

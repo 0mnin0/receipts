@@ -8,7 +8,7 @@ import re
 import sys
 import unittest
 
-from helpers import EXAMPLES, QUOTE, ROOT, SCRIPTS, SKILL, VERIFY, read, run
+from helpers import EXAMPLES, QUOTE, RENDER, ROOT, SCRIPTS, SKILL, VERIFY, read, run
 
 import receipts_verify
 
@@ -16,7 +16,7 @@ ALLOWED_FRONTMATTER = {"name", "description", "license", "compatibility", "metad
 BANNED = re.compile(r"(?<!\w)(free|guarantee|guaranteed)(?!\w)", re.IGNORECASE)
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\U00002600-\U000027BF\U00002B00-\U00002BFF\U0000FE0F\U0000200D]")
 TEXT_SUFFIXES = (".md", ".py", ".yml", ".json", ".svg", ".txt")
-STATUSES = ("confirmed", "differs", "outdated", "no source found", "not checkable")
+STATUSES = ("confirmed", "differs", "outdated", "behind a paywall", "no source found", "not checkable")
 
 
 def repo_files(*parts):
@@ -96,6 +96,17 @@ class Wording(unittest.TestCase):
 
 
 class Examples(unittest.TestCase):
+    def test_ledgers_from_1_0_0_still_pass_unchanged(self):
+        """The example ledgers were written for 1.0.0. They must not need any of the fields added since."""
+        new = {"blocked", "origin", "file_name", "pdf_page", "scan"}
+        for name in ("year-end-post", "short-note"):
+            path = os.path.join(EXAMPLES, name, "receipts.json")
+            keys = set(re.findall(r'"(\w+)":', read(path)))
+            self.assertFalse(keys & new, name)
+            for script in (VERIFY, RENDER):
+                code, out, err = run(script, path, "--no-pages")
+                self.assertEqual(code, 0, out + err)
+
     def test_example_ledgers_still_match_their_texts(self):
         ledgers = glob.glob(os.path.join(EXAMPLES, "*", "receipts.json"))
         self.assertTrue(ledgers)

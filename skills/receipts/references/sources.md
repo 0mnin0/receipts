@@ -63,14 +63,30 @@ publisher shows the number, prefer that page.
 Name the problem and move on. Never guess what is behind it. List the address under `tried` as
 `failed`; the report then shows it as a page that could not be opened, not as a source.
 
+**Never get around a lock.** No archive copy, no cache, no proxy, no reader service and no login that
+is not the user's own, to read a page that is locked. If the user has the document, they can add it.
+
 | What happens | What to do |
 |---|---|
-| Paywall or login | Say so. Look for the same data at the original publisher. If there is none: "no source found", with the word "paywall" in the reason. |
+| Paywall or login | See below. |
 | Error or timeout | Try once more after a pause, then look for another official address. |
-| Your own network or settings block the site | Do not retry. Look for the number elsewhere, and tell the user which site was blocked. |
+| Your own network or settings block the site | This is no paywall. Do not retry. Look for the number elsewhere, and tell the user which site was blocked. |
 | Page is empty or a cookie notice | The page is built with JavaScript. Look for a data download, an API address or a PDF of the same publisher. |
 | PDF | Download it and convert it: `pdftotext -layout file.pdf page.txt`. Without that tool, read the PDF directly and set the evidence to `read`. |
-| Archive copy | Usable. Give the archive address and the date of the copy. |
+| Page was deleted or changed | An archive copy is usable. Give the archive address and the date of the copy. Never use one for a page that is locked. |
+
+## Paywall or login
+
+1. Look for the number in what the publisher shows to everyone: summary, press release, sample pages.
+   If it is there, that is a normal source. Say that it is the short version.
+2. Search for the same data in a source open to everyone, such as the office or study it comes from.
+3. Nothing found: the status is "behind a paywall", but only if all of this is true:
+   - You opened a page of the publisher that shows this very report or article, with title and
+     publisher. A search result is not enough, and neither is a home page.
+   - The part that would hold the number is locked.
+   - You did search for the same data in the open.
+4. If one of them is missing, it stays "no source found". A text that only says "a study" names no
+   source that could be locked. Do not pick a locked report that might fit the topic.
 
 ## Tables
 
