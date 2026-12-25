@@ -61,7 +61,7 @@ extractor reports hidden HTML comments, tell the user; they show up when raw tex
 
 | Where | How | Evidence |
 |---|---|---|
-| Claude Code, or any shell with network access | `curl -sSL --max-time 30 -o pages/1.html "<url>"` into the temporary folder. `WebFetch` usually returns an answer about the page, so use it only to find the right page. | `checked` |
+| Claude Code, or any shell with network access | `curl -sSL --max-time 30 -o pages/1.html "<url>"` into the temporary folder. Convert a PDF first, see `references/sources.md`. `WebFetch` usually returns an answer about the page, so use it only to find the right page. | `checked` |
 | Claude app | Web fetch puts the page text into the conversation. Quote from there. | `read` |
 | Only a summary comes back | No quote. | `summary` |
 
@@ -107,12 +107,11 @@ in `references/ledger.md`. Then run:
 python3 "<skill-folder>/scripts/receipts_verify.py" receipts.json --text text.md
 ```
 
-It checks without a network that every candidate is accounted for, every `checked` quote is word
-for word on the saved page, every number is shown by a quoted line, and that line is about the same
-region and no forecast. Fix findings by going back to the source or by changing the status. Never
-bend a quote, a claim or a reason to make a finding go away. A finding you cannot resolve honestly
-means "no source found". A clean result means that the receipts hold together, not that the sources
-are right. `receipts_quote_check.py pages/1.html "the exact line"` tests a single quote.
+It checks without a network that no candidate was skipped, that every `checked` quote is word for word
+on the saved page, and that every number is in a quoted line about the same region that is no forecast.
+Fix findings by going back to the source or by changing the status, never by bending a quote, a claim
+or a reason. A finding you cannot resolve honestly means "no source found". A clean result means that
+the receipts hold together, not that the sources are right.
 
 **If a finding is demonstrably wrong,** because you can name the words in the text or on the page that
 prove it: change nothing just to silence it. Follow the last section of `references/ledger.md` and print
@@ -124,8 +123,9 @@ the report with `--allow-unverified`. It names every open finding at the top.
 python3 "<skill-folder>/scripts/receipts_render.py" receipts.json
 ```
 
-Without Python, write it by hand in the format of `references/report-format.md` and say that no
-script has checked the quotes. On request, `--format svg` prints the result as a till receipt.
+If the user asks for a "quick check", a "short version" or "nur kurz", add `--format short`. Only the
+output is short; search, ledger and checks run in full. `--format svg` prints a till receipt. Without
+Python, write the report as in `references/report-format.md` and say that no script checked the quotes.
 
 ## Re-check
 

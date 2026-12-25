@@ -44,5 +44,21 @@ order, and add the line "No script has checked the quotes in this report."
    no address, and none is made up: `Publisher, "Title", year, PDF page 34`
 9. **Last line:** `Checked on [DATE]. Sources can change; open the links before you publish.`
 
-After the report, say in one or two sentences what matters most, and offer to apply the fixes.
+## Short form
+
+Only on request, for example "quick check", "short version" or "nur kurz". `--format short` prints it.
+The work behind it is the same. It holds, in this order:
+
+1. The head line and, if there are any, the open findings.
+2. One block for every claim that differs, is outdated, is behind a paywall or has no source: the
+   sentence with its status, then the corrected sentence and the link or file with its PDF page. Without
+   a fix, the reason stands there.
+3. One line with all confirmed claims, and one with those that are not checkable.
+4. What limits the check: claims that rest on a summary, quotes no script has matched, lines read from a
+   scan, claims left for a later pass, and which claims have notes in the full report.
+5. The last line, as in the full report.
+
+## After the report
+
+Say in one or two sentences what matters most, and offer to apply the fixes.
 Change the text only after a clear yes, and only where the user agreed.

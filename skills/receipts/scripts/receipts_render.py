@@ -2,8 +2,9 @@
 """Turn a verified receipts ledger into a report.
 
 Formats:
-  md    the report in the format of references/report-format.md
-  svg   the same result as a till receipt, for a slide or a post
+  md     the report in the format of references/report-format.md
+  short  only the claims where something is to be done, for a short text
+  svg    the same result as a till receipt, for a slide or a post
 
 The ledger is checked first with receipts_verify.py. If anything does not
 hold, nothing is rendered; the findings go to standard error. With
@@ -30,6 +31,7 @@ import receipts_verify as rv  # noqa: E402
 
 LOCKED = ("The source exists, but the part with the number is locked. This does not confirm the number. "
           "If you have the document, add the file and run the check again.")
+NOTHING = "No checkable claims found, so nothing was looked up. This says nothing about whether the text is right."
 SUPPLIED = "from a file you supplied"
 CLOSING = "Checked on %s. Sources can change; open the links before you publish."
 
@@ -148,16 +150,86 @@ def open_findings(result):
     return "%d open finding%s" % (len(result.findings), "" if len(result.findings) == 1 else "s")
 
 
+def findings_block(result):
+    return ["**Script check not passed, %s:**" % open_findings(result), ""] + [
+        "- %s (%s): %s" % (" ".join(f["where"].split()), f["code"], " ".join(f["message"].split()))
+        for f in result.findings] + [""]
+
+
+def ids(claims):
+    return ", ".join("#%d" % c["id"] for c in claims)
+
+
+def locked_block(claims):
+    locked = [c for c in claims if c["status"] == rv.PAYWALL]
+    return ["**Behind a paywall (%s):** %s" % (ids(locked), LOCKED), ""] if locked else []
+
+
+def render_short(ledger, result, text=None):
+    """Only what needs a decision. What limits the check is named here as well, not only in the full report."""
+    claims = ledger["claims"]
+    out = ["# Receipts, short form", "", rv.headline(ledger), ""]
+    if not claims and not result.findings:
+        return "\n".join(out + [NOTHING]) + "\n"
+    if result.findings:
+        out += findings_block(result)
+    for claim in claims:
+        if claim["status"] in ("confirmed", "not checkable"):
+            continue
+        fixed = claim["status"] in rv.SOURCED
+        before, after = before_after(claim if fixed else dict(claim, fix=claim["claim"]), text)
+        out += ["**#%d, %s:** %s" % (claim["id"], label(claim), before)]
+        if fixed:
+            out.append("- Corrected: %s%s" % (after, bracket(result.summary_mark(claim, "fix"))))
+            out += ["- Source: %s" % ", ".join(filter(None, (link(s), pdf_page(s)))) for s in claim["sources"]]
+        else:
+            out.append("- Why: %s" % " ".join(claim["reason"].split()))
+        if claim["status"] == rv.PAYWALL:
+            out.append("- Locked: %s, %s" % (link(claim["blocked"]), " ".join(claim["blocked"]["publisher"].split())))
+        out.append("")
+    out += locked_block(claims)
+
+    def having(test):
+        return [c for c in claims if any(test(s) for s in c.get("sources") or [])]
+
+    names = {"confirmed": "Confirmed", "not checkable": "Not checkable"}
+    for status, name in names.items():
+        listed = ["#%d %s" % (c["id"], " ".join((c.get("label") or wrap(c["claim"], 60)[0]).split()))
+                  for c in claims if c["status"] == status]
+        if listed:
+            out += ["%s: %s" % (name, "; ".join(listed)), ""]
+    limits = []
+    for claim in claims:
+        if rv.is_summary_only(claim):
+            limits.append("- #%d rests on a summary of the page, not on its text. Check the line yourself: %s" % (
+                claim["id"], ", ".join(link(s) for s in claim["sources"])))
+    scans = having(lambda s: s["evidence"] == "read" and s.get("scan"))
+    unmatched = having(lambda s: s["evidence"] == "read" and not s.get("scan"))
+    if scans:
+        limits.append("- Read from a scan, check the page: %s" % ids(scans))
+    if unmatched:
+        limits.append("- Quote not matched by script: %s" % ids(unmatched))
+    if not result.pages and having(lambda s: s["evidence"] == "checked"):
+        limits.append("- Quotes not compared with their pages in this run: %s" % ids(
+            having(lambda s: s["evidence"] == "checked")))
+    later = len(ledger.get("later") or [])
+    if later:
+        limits.append("- Not checked in this pass: %d more claim%s" % (later, "" if later == 1 else "s"))
+    more = [c for c in claims if c.get("hints") or c.get("scope_note") or rv.row_without_header(c)]
+    if more:
+        limits.append("- Notes in the full report: %s" % ids(more))
+    if limits:
+        out += ["Please note:", ""] + limits + [""]
+    return "\n".join(out + [CLOSING % ledger.get("checked_on", "[DATE]")]) + "\n"
+
+
 def render_md(ledger, result, text=None):
     claims = ledger["claims"]
     out = ["# Receipts", "", rv.headline(ledger), ""]
     if not claims and not result.findings:
-        out += ["No checkable claims found, so nothing was looked up. This says nothing about whether the text is right."]
-        return "\n".join(out + set_aside(ledger)) + "\n"
+        return "\n".join(out + [NOTHING] + set_aside(ledger)) + "\n"
     if result.findings:
-        out += ["**Script check not passed, %s:**" % open_findings(result), ""]
-        out += ["- %s (%s): %s" % (" ".join(f["where"].split()), f["code"], " ".join(f["message"].split()))
-                for f in result.findings] + [""]
+        out += findings_block(result)
     else:
         out += ["Script check passed: %s." % rv.summary_line(result), ""]
     summary_only = sum(1 for c in claims if rv.is_summary_only(c))
@@ -166,9 +238,8 @@ def render_md(ledger, result, text=None):
                 % summary_only, ""]
     if any(s["rank"] == "secondary" for c in claims for s in c.get("sources") or []) and any(
             c.get("sources") and all(s["rank"] == "secondary" for s in c["sources"]) for c in claims):
-        ids = ["#%d" % c["id"] for c in claims
-               if c.get("sources") and all(s["rank"] == "secondary" for s in c["sources"])]
-        out += ["Only a secondary source was found for %s." % ", ".join(ids), ""]
+        out += ["Only a secondary source was found for %s." % ids(
+            [c for c in claims if c.get("sources") and all(s["rank"] == "secondary" for s in c["sources"])]), ""]
     out += ["| # | claim | status | source | exact line from source | suggested fix |", "|---|---|---|---|---|---|"]
     for claim in claims:
         out.append("| %s | %s | %s | %s | %s | %s |" % (
@@ -216,9 +287,7 @@ def render_md(ledger, result, text=None):
                 tried += ["opened <%s>" % url for url in attempt.get("opened") or []]
                 tried += ["could not open <%s>" % url for url in attempt.get("failed") or []]
             out.append(line + (" Tried: %s." % "; ".join(tried) if tried else ""))
-        locked = ["#%d" % c["id"] for c in claims if c["status"] == rv.PAYWALL]
-        if locked:
-            out += ["", "**Behind a paywall (%s):** %s" % (", ".join(locked), LOCKED)]
+        out += ([""] + locked_block(claims))[:-1]
     if ledger.get("later"):
         out += ["", "## Not checked in this pass", ""]
         out += ["- %s" % " ".join(e.get("text", "").split()) for e in ledger["later"]]
@@ -350,11 +419,11 @@ def render_svg(ledger, result, _text=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="receipts_render.py",
-        description="Print a verified receipts ledger as a Markdown report or as an SVG till receipt.",
+        description="Print a verified receipts ledger as a Markdown report, in short form or as an SVG till receipt.",
         epilog="Exit codes: 0 = rendered, 1 = ledger has findings, 2 = error.",
     )
     parser.add_argument("ledger", help="the ledger file, usually receipts.json")
-    parser.add_argument("--format", choices=("md", "svg"), default="md", help="output format (default: md)")
+    parser.add_argument("--format", choices=("md", "short", "svg"), default="md", help="output format (default: md)")
     parser.add_argument("--text", help="the original text (default: \"text_file\" in the ledger)")
     parser.add_argument("--no-pages", action="store_true", help="do not compare quotes with saved pages")
     parser.add_argument("--allow-unverified", action="store_true",
@@ -378,7 +447,8 @@ def main(argv=None):
             print("Nothing rendered: %d findings. Fix the ledger first." % len(result.findings), file=sys.stderr)
             return 1
     try:
-        print((render_svg if args.format == "svg" else render_md)(ledger, result, text), end="")
+        render = {"md": render_md, "short": render_short, "svg": render_svg}[args.format]
+        print(render(ledger, result, text), end="")
     except (KeyError, TypeError, AttributeError) as error:
         print("error: the ledger is too incomplete to render (%s)" % error, file=sys.stderr)
         return 2
