@@ -191,18 +191,20 @@ class Table(Case):
 
     def test_row_without_header(self):
         for row in ("South 655 688 709", "EU (27 countries)  6.0  6.1  6.2 b", "\u00d6sterreich 4,9 5,1",
-                    "Total employment 4 512 4 533", "AT;4.9;5.1;5.3", "AT,A,4.9,5.1,5.3"):
+                    "Total employment 4 512 4 533", "Enterprises with 10 or more employees using AI (1) 20.0 32.5",
+                    "AT;4.9;5.1;5.3", "AT,A,4.9,5.1,5.3"):
             self.assertEqual(len(self.notes(row)), 1, row)
         self.assertEqual(len(self.notes("South 655 688 709", "North 402 415 431")), 1)
 
     def test_row_with_header(self):
-        for header in ("2022 2023 2024", "Open stations, in thousands", "Unemployment rate, %", "Germany"):
+        for header in ("2022 2023 2024", "Open stations, in thousands", "Unemployment rate, %", "Germany",
+                       "(%, share of people aged 18-24, 2025)", "(2015 = 100, EU, 2015-24)"):
             self.assertEqual(self.notes("South 655 688 709", header), [], header)
 
     def test_sentences_and_single_values_are_no_rows(self):
         for line in ("The error rate was 14.1 % in 2023 and 12.4 % in 2024.", "In 2024, 1,140 stations were open.",
                      "It counted 1 140 stations and 12 lines.", "Stations open: 1 140", "Persons employed 450 000", "2024 450.4 million",
-                     "Between 10 and 20 people came."):
+                     "Between 10 and 20 people came.", "up 166.1%, 155.4%", "among children (4) (20.4%), somewhat"):
             self.assertEqual(self.notes(line), [], line)
 
     def test_it_is_a_note_in_the_report_and_no_finding(self):

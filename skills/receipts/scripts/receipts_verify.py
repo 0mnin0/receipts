@@ -55,6 +55,8 @@ TABLE_ROW = "a quoted line looks like a row of a table, but no second line shows
 UNIT = re.compile(r"%|\b(?:per|percent|percentage|prozent|thousands?|tausend|millions?|millionen|mio|billions?|milliarden|"
                   r"mrd|euros?|EUR|USD|dollars?|units?|einheit|number|anzahl|kg|tonnes?|tonnen|km|years|jahre|hours|"
                   r"stunden|index)\b|[\u20ac$\u00a3]", re.IGNORECASE)
+ROW_WORDS = 8  # a label such as "Enterprises with 10 or more employees using AI" fits
+YEARS = re.compile(r"(?:1[5-9]|20)\d\d(?:[-/\u2013](?:\d\d){1,2})?")
 # "4 512" is one value, but "655 688 709" is most likely three
 THOUSANDS = re.compile(r"(?<![\d.,])(?:\d{1,2}(?:[ \u00a0\u202f]\d{3})+|\d{3}[ \u00a0\u202f]\d{3}(?!\s\d{3}))(?![\d.,]*\d)")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -150,16 +152,22 @@ def is_table_row(line):
     It knows only the pattern. Years do not count as values, so "2024 450.4 million" is no row.
     """
     run = best = 0
-    after = 0  # words behind the longest run of values
-    for token in _tokens(line):
+    words = after = 0  # after: words behind the longest run of values
+    for raw in _tokens(line):
+        token = raw.strip("()[],.:*")
+        if re.fullmatch(r"\(\d\)", raw):
+            continue  # a footnote mark
         if re.search(r"\d", token) and not re.search(r"[^\W\d_]{2}", token):
-            run += not re.fullmatch(r"(?:1[5-9]|20)\d\d", token)
+            run += not YEARS.fullmatch(token)
             if run > best:
                 best, after = run, 0
+            if raw.endswith(","):
+                run = 0  # a list in a sentence
         elif re.search(r"[^\W\d_]{2}", token):
             run = 0
+            words += 1
             after += 1
-    return best >= 2 and after <= 1
+    return best >= 2 and after <= 1 and words <= ROW_WORDS
 
 
 def row_without_header(claim):
