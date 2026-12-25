@@ -5,7 +5,7 @@ license: MIT
 compatibility: Needs web search and a way to open web pages. The scripts need Python 3.9 or newer, use only the standard library and make no network calls.
 metadata:
   author: Armin Mujic
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # Receipts

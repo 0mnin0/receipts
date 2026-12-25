@@ -4,14 +4,14 @@ This is the output of one real run of the skill on [INPUT.md](INPUT.md), made on
 
 - **Set-up:** Claude Code in a cloud container. A fresh agent got the skill, unpacked from the zip, and the request "Check every number in this post before I publish it". It was also told which folders to use, that the network is limited and that nobody would answer questions. It was not told that the text has mistakes built in.
 - **Network:** the container could reach Eurostat and few other sites. Pages that did not open are listed in the report as such.
-- **Nothing was edited.** The model wrote [receipts.json](receipts.json); `receipts_render.py` printed the report from it. In the copy of the ledger in this folder, only the path to the text was changed. After the run, a few messages of the scripts and lines in the references were reworded; the report below was printed with the final scripts.
+- **Nothing was edited.** The model wrote [receipts.json](receipts.json); `receipts_render.py` printed the report from it. In the copy of the ledger in this folder, only the path to the text was changed. After the run, a few messages of the scripts and lines in the references were reworded; the report below was printed with the final scripts, and once more for version 1.1.0, which counts one more status in the head line.
 - **Not in the repo:** the saved pages, because they belong to their publishers. To check the ledger without them: `python3 skills/receipts/scripts/receipts_verify.py examples/year-end-post/receipts.json --no-pages`
 
 ---
 
 ## The report
 
-10 claims checked: 4 confirmed, 2 differ, 1 outdated, 1 no source found, 2 not checkable
+10 claims checked: 4 confirmed, 2 differ, 1 outdated, 0 behind a paywall, 1 no source found, 2 not checkable
 
 Script check passed: 9 quotes matched word for word against saved pages; all 14 hits of the extractor accounted for (13 in claims, 1 set aside).
 

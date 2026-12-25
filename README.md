@@ -17,7 +17,7 @@ Texts at the end of the year are full of numbers. We think one wrong number cost
 1. Lists every checkable claim in your text: numbers, dates, rankings, quotes, studies.
 2. Opens at least one source per claim, the original publisher first, and quotes the line word for word.
 3. Compares the scope, not only the digits: region, year, unit, result or forecast.
-4. Gives each claim one of five statuses and suggests a corrected sentence.
+4. Gives each claim one of six statuses and suggests a corrected sentence.
 5. Prints a report with "Cite as" lines to copy. Your text stays as it is until you say yes.
 
 | Status | Meaning |
@@ -25,6 +25,7 @@ Texts at the end of the year are full of numbers. We think one wrong number cost
 | confirmed | The source says the same, with the same scope. |
 | differs | The source says something else, or it is about something else. |
 | outdated | It was right, and the same source has published a newer figure. |
+| behind a paywall | The source exists, but the part with the number is locked. This does not confirm the number. |
 | no source found | No opened page supports it. |
 | not checkable | Opinion, forecast without a source, or your own experience. |
 
@@ -49,6 +50,14 @@ A language model can invent a source that looks real. So this skill does not ask
 The test suite bends a correct ledger in 46 ways, from an invented quote to a claim that quietly disappears, and expects the script to catch each one ([tests/test_verify.py](tests/test_verify.py)).
 
 What no script can check: whether the source itself is right, and whether the quoted line really means what your sentence says. The links are there so that you can look.
+
+## PDFs and paywalls
+
+- **A locked page stays locked.** The skill does not get around paywalls: no archive copies, no caches, no one else's login. It looks for the same data in a source open to everyone. If there is none, the status is "behind a paywall". That needs a page of the publisher that shows the report; a study nobody can find stays "no source found".
+- **You have the document?** Add the file and run the check again. Quotes are matched against it word for word. The report shows the file name with "from a file you supplied", and "Cite as" makes up no address. In Claude Code the file stays on your machine, in the Claude app it stays in the chat. The skill puts no text from it into a web search. As with everything you give Claude, the model does read it.
+- **Page numbers are those of the file.** "PDF page 34" is the 34th page of the PDF. The number printed on the page can differ.
+- **Scans need your eyes.** If a PDF has no text, the script says so. Claude may be able to read the page as an image, but no script can match that quote. The report marks it "read from a scan, check the page".
+- **Tables are recognized only by their pattern.** If a quoted row comes without the line that shows year, unit or region, you get a note, not an error.
 
 ## Installation
 
@@ -75,13 +84,15 @@ In Claude Code every quote is matched against the saved page. In the Claude app,
 
 > Check every number in this post before I publish it: ...
 
-Other requests that work: "Where is this number from?", "Fact-check this newsletter", "Find sources for this draft", "Re-check the receipts from last month".
+Other requests that work: "Where is this number from?", "Fact-check this newsletter", "Find sources for this draft", "Check this against the PDF I attached", "Re-check the receipts from last month".
+
+For a short text, ask for a "quick check". The check is the same, but the report shows only the claims where something is to be done.
 
 ## Example
 
 From the [full report](examples/year-end-post/EXAMPLE-RUN.md) of a real run on the example post. The table is shortened: four of ten rows, without the source column.
 
-> 10 claims checked: 4 confirmed, 2 differ, 1 outdated, 1 no source found, 2 not checkable
+> 10 claims checked: 4 confirmed, 2 differ, 1 outdated, 0 behind a paywall, 1 no source found, 2 not checkable
 
 | # | claim | status | exact line from source | suggested fix |
 |---|---|---|---|---|
@@ -102,13 +113,14 @@ All scripts are in `skills/receipts/scripts/`. They need Python 3.9 or newer and
 python3 receipts_extract.py post.md
 python3 receipts_quote_check.py page.html "the exact line"
 python3 receipts_verify.py receipts.json --text post.md
+python3 receipts_render.py receipts.json --format short
 python3 receipts_render.py receipts.json --format svg > receipt.svg
 ```
 
 - `receipts_extract.py` lists candidate claims with line, column and type, in English and German texts. `-` reads from standard input.
-- `receipts_quote_check.py` looks for a quote in a saved page (text or HTML). It ignores only differences in whitespace, line breaks, quotation marks and dashes, and shows the closest passage if the quote is not there.
+- `receipts_quote_check.py` looks for a quote in a saved page (text or HTML). It ignores only differences in whitespace, line breaks, quotation marks and dashes, and shows the closest passage if the quote is not there. In the text of a PDF it also names the page.
 - `receipts_verify.py` checks the [ledger](skills/receipts/references/ledger.md). `--max-age 90` also lists sources opened more than 90 days ago.
-- `receipts_render.py` prints the report, or the till receipt above, from a ledger that passed.
+- `receipts_render.py` prints the report, its short form or the till receipt above, from a ledger that passed.
 
 **In a pipeline:** copy [examples/ci-gate/receipts.yml](examples/ci-gate/receipts.yml) into your own repository. A pull request then fails when a text has a number without a receipt, or when someone changes a number after the check.
 
