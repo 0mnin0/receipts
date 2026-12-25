@@ -60,7 +60,8 @@ turns it into the report. Write it once; do not write the report by hand as well
 
 | Field | Needed | Meaning |
 |---|---|---|
-| `url`, `title`, `retrieved` | always | Full address, title as on the page (without the name of the website), date you opened it. |
+| `url`, `title`, `retrieved` | always; no `url` for a file from the user | Full address, title as on the page (without the name of the website), date you opened it. |
+| `origin` | file from the user | `web` (the default) or `user_file`, see below. |
 | `rank` | always | `primary` or `secondary` |
 | `evidence` | always | `checked`: quote matched against the saved page. `read`: you saw the page text itself, but there is no file. `summary`: a tool only told you about the page, see below. |
 | `quotes` | checked, read | Exact lines, 25 words each at most. The first is the line with the number. Add a second one for year, unit or region if the first does not show it. |
@@ -91,6 +92,34 @@ and the verifier checks that the title is on it.
 
 If the number stands in an open summary or press release of the same publisher, that is a normal
 source with a normal status. Say in the `reason` or in a hint that it is the short version.
+
+## A file from the user
+
+The user adds a PDF, a saved page or a text file, and the claim is checked against it. The entry gets
+`"origin": "user_file"`. Instead of `url` it has `file_name`, and `publisher` is needed:
+
+```json
+{
+  "origin": "user_file",
+  "file_name": "network-report-2024.pdf",
+  "title": "Network report 2024",
+  "publisher": "Example Network Agency",
+  "published": "2025-03-12",
+  "retrieved": "2026-01-31",
+  "rank": "primary",
+  "evidence": "checked",
+  "page_file": "pages/1.txt",
+  "quotes": ["At the end of 2024, 1,140 stations were open to the public."]
+}
+```
+
+- `file_name` is the name only, without folders. The report shows it with "from a file you supplied".
+- `title`, `publisher` and `published` come from the document itself. If it does not name them, ask.
+- Do not add a `url`. An address that nobody opened is a guess. If the same document is openly online
+  and you opened it there, use that page as a normal source instead.
+- `rank` follows the content: the file of a statistics office is primary, an article about it secondary.
+- `page_file` is the converted text, or the file itself if it is HTML or text. `retrieved` is the day you
+  read the file. Quotes are matched word for word as always, so `summary` is not allowed.
 
 ## When a tool returned only a summary
 

@@ -30,6 +30,7 @@ import receipts_verify as rv  # noqa: E402
 
 LOCKED = ("The source exists, but the part with the number is locked. This does not confirm the number. "
           "If you have the document, add the file and run the check again.")
+SUPPLIED = "from a file you supplied"
 CLOSING = "Checked on %s. Sources can change; open the links before you publish."
 
 
@@ -42,23 +43,34 @@ def label(claim):
     return claim["status"] + (" (summary only)" if rv.is_summary_only(claim) else "")
 
 
+def key(source):
+    """What makes two entries the same source: the address, or the name of the user's file."""
+    return rv.bare_name(source["file_name"]) if rv.is_user_file(source) else source["url"]
+
+
 def cite(source):
     parts = []
     if source.get("publisher"):
         parts.append(source["publisher"].strip().rstrip("."))
     parts.append('"%s"' % source["title"].strip())
+    if rv.is_user_file(source):  # no address is known, and none is made up
+        year = re.search(r"\d{4}", str(source.get("published") or ""))
+        return ", ".join(parts + ([year.group(0)] if year else []))
     if source.get("published"):
         parts.append(str(source["published"]).strip())
     return "%s, %s (retrieved %s)" % (", ".join(parts), source["url"].strip(), source["retrieved"])
 
 
 def link(source):
+    if rv.is_user_file(source):
+        return "%s, %s (%s)" % (cell(source["title"]), cell(key(source)), SUPPLIED)
     title = cell(source["title"]).replace("[", "\\[").replace("]", "\\]")
     return "[%s](<%s>)" % (title, source["url"].strip().replace("|", "%7C").replace(">", "%3E"))
 
 
 def source_cell(claim):
-    lines = ["%s, retrieved %s, %s" % (link(source), source["retrieved"], source["rank"])
+    lines = ["%s, %s %s, %s" % (link(source), "opened" if rv.is_user_file(source) else "retrieved",
+                                source["retrieved"], source["rank"])
              for source in claim.get("sources") or []]
     if claim["status"] == rv.PAYWALL:
         blocked = claim["blocked"]
@@ -169,8 +181,8 @@ def render_md(ledger, result, text=None):
     for claim in claims:
         for hint in claim.get("hints") or []:
             quotes = " ".join('"%s"' % " ".join(q.split()) for q in hint.get("quotes") or [])
-            notes.append("- #%d: %s Source: [%s](<%s>)%s" % (
-                claim["id"], " ".join(hint["text"].split()), " ".join(hint["title"].split()), hint["url"].strip(),
+            notes.append("- #%d: %s Source: %s%s" % (
+                claim["id"], " ".join(hint["text"].split()), link(hint),
                 ": " + quotes if quotes else bracket(result.summary_mark(hint, "text") or "summary only")))
     if notes:
         out += ["", "## Good to know", ""] + notes
@@ -197,8 +209,8 @@ def render_md(ledger, result, text=None):
     for claim in claims:
         for source in claim.get("sources") or []:
             line = cite(source)
-            if len(line) > len(cited.get(source["url"], "")):
-                cited[source["url"]] = line
+            if len(line) > len(cited.get(key(source), "")):
+                cited[key(source)] = line
     lines = list(cited.values())
     if lines:
         out += ["", "## Cite as", "", "```text"] + lines + ["```"]
@@ -232,7 +244,11 @@ def wrap(text, width):
     return lines + ([line] if line else [])
 
 
-def host(url):
+def host(source):
+    """Where the source is from, for the narrow till receipt."""
+    if rv.is_user_file(source):
+        return "your file: " + key(source)
+    url = source["url"]
     return re.sub(r"^https?://(?:www\.)?([^/?#]+).*$", r"\1", url.strip().lower(), flags=re.DOTALL)
 
 
@@ -270,7 +286,7 @@ def render_svg(ledger, result, _text=None):
             text(MARGIN + 28, line)
         y += 18
         origins = (claim.get("sources") or []) + ([claim["blocked"]] if claim["status"] == rv.PAYWALL else [])
-        origin = ", ".join(dict.fromkeys(host(s["url"]) for s in origins)) or "-"
+        origin = ", ".join(dict.fromkeys(host(s) for s in origins)) or "-"
         text(MARGIN + 28, origin if len(origin) < 34 else origin[:31] + "...", 11, FAINT)
         text(right, label(claim).upper(), 12, color, "end", "bold")
     y += 20

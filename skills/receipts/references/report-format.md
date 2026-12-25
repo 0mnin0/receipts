@@ -19,7 +19,8 @@ order, and add the line "No script has checked the quotes in this report."
    - status: one of the six; with " (summary only)" if no page text was available, for example
      "differs (summary only)"
    - source: title, URL, retrieval date, primary or secondary; for "behind a paywall" the word
-     "locked", then title, URL, publisher and the date the page was opened
+     "locked", then title, URL, publisher and the date the page was opened; for a file from the user
+     its title and name, never its folder, with "(from a file you supplied)"
    - suggested fix: new numbers that only a summary shows are marked behind the fix, as in
      `("1,140" is from a summary, check the page)`. The mark is not part of the fix.
 4. **Before / After:** one block for every claim with the status differs or outdated: the whole
@@ -34,6 +35,7 @@ order, and add the line "No script has checked the quotes in this report."
 8. **Cite as:** all lines together, ready to copy, one per source behind a status. Hints carry their
    own link and are not repeated here. A locked source is not cited, because nobody has read it:
    `Publisher, "Title", date, URL (retrieved YYYY-MM-DD)`
+   A file from the user has no address, and none is made up: `Publisher, "Title", year`
 9. **Last line:** `Checked on [DATE]. Sources can change; open the links before you publish.`
 
 After the report, say in one or two sentences what matters most, and offer to apply the fixes.

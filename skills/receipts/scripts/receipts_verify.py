@@ -47,6 +47,7 @@ STATUSES = ("confirmed", "differs", "outdated", PAYWALL, "no source found", "not
 SOURCED = ("confirmed", "differs", "outdated")
 EVIDENCE = ("checked", "read", "summary")
 RANKS = ("primary", "secondary")
+ORIGINS = ("web", "user_file")
 MAX_CLAIMS = 15
 MAX_QUOTE_WORDS = 25
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -119,6 +120,16 @@ def rests_on_summary(claim):
     """True if at least one source of the claim is only a summary of its page."""
     return claim.get("status") in SOURCED and any(
         s.get("evidence") == "summary" for s in claim.get("sources") or [])
+
+
+def is_user_file(source):
+    """True if the user supplied the document. It has a file name instead of an address."""
+    return source.get("origin") == "user_file"
+
+
+def bare_name(path):
+    """The file name without its folders. A folder can hold the name of a person or a project."""
+    return re.split(r"[\\/]", _text(path).rstrip("\\/"))[-1]
 
 
 def counts(ledger):
@@ -278,10 +289,30 @@ class Verifier:
         for raw in missing:
             self.add("number", where, '"%s" is in the hint, but in none of its quoted lines' % raw)
 
+    def check_origin(self, where, source):
+        """A web page needs its address. A file from the user needs its name and publisher, and gets no address."""
+        if source.get("origin", "web") not in ORIGINS:
+            self.add("source", where, '"origin" must be web or user_file')
+        elif not is_user_file(source):
+            if not WEB_ADDRESS.match(_text(source.get("url"))):
+                self.add("source", where, "needs the full URL of the opened page")
+            if source.get("file_name"):
+                self.add("source", where, '"file_name" is only for a file from the user, with "origin": "user_file"')
+        else:
+            if not bare_name(source.get("file_name")):
+                self.add("source", where, 'a file from the user needs its "file_name"')
+            elif bare_name(source["file_name"]) != source["file_name"].strip():
+                self.add("source", where, '"file_name" must be the name of the file only, without folders')
+            if not _text(source.get("publisher")):
+                self.add("source", where, 'a file from the user needs its "publisher", as named in the document')
+            if source.get("url"):
+                self.add("source", where, 'a file from the user has no "url". If you opened the page at that address, '
+                         "make it a source of its own.")
+            if source.get("evidence") == "summary":
+                self.add("evidence", where, 'read the file itself; "summary" is only for web pages')
+
     def check_source(self, where, source):
-        url = _text(source.get("url"))
-        if not WEB_ADDRESS.match(url):
-            self.add("source", where, "needs the full URL of the opened page")
+        self.check_origin(where, source)
         if not _text(source.get("title")):
             self.add("source", where, "needs the page title")
         if source.get("rank") not in RANKS:
@@ -310,8 +341,8 @@ class Verifier:
         if path not in self._cache:
             try:
                 self._cache[path] = quote_check.load_page(path)
-            except quote_check.PageError as error:
-                self._cache[path] = str(error)
+            except quote_check.PageError as error:  # the report shows findings, but never a full path
+                self._cache[path] = str(error).replace(path, bare_name(path))
         page = self._cache[path]
         if isinstance(page, str):
             self.add("page", where, page)
