@@ -83,7 +83,7 @@ result or forecast. Then set one of exactly six statuses:
 | confirmed | The source says the same, with the same scope. |
 | differs | The source says something else, or the scope does not match. Give the corrected sentence. |
 | outdated | The figure was right, and the same source has since published a newer one. |
-| behind a paywall | The publisher's page shows that this very source exists, the part with the number is locked, and a search for the same data in the open found nothing. All three, or it is "no source found". |
+| behind a paywall | The publisher's page shows that this very source exists, the part with the number is locked, and at least two different searches for the same data in the open found nothing: one with the words of the claim, one with what the locked page shows openly (number of people asked, period, countries, who commissioned it). All three, or it is "no source found". |
 | no source found | No opened page supports the claim. |
 | not checkable | Opinion, forecast without a source, or the author's own experience. Only marked. |
 

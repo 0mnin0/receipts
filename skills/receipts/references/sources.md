@@ -82,14 +82,35 @@ If the user has the document, they can add it.
 
 1. Look for the number in what the publisher shows to everyone: summary, press release, sample pages.
    If it is there, that is a normal source. Say that it is the short version.
-2. Search for the same data in a source open to everyone, such as the office or study it comes from.
+2. Search for the same data in a source open to everyone. One search is not enough. Run at least two
+   different ones and list both under `tried`:
+   - one with the words of the claim,
+   - one with what the locked page shows openly: number of people asked, period, countries, who
+     commissioned or ran the survey.
+
+   The page that sells a figure need not be the one that collected it. The original publisher has
+   often put the same survey online, open to everyone. If you find it there, compare those details: if
+   they match, it is the same survey, and it is a normal source.
 3. Nothing found: the status is "behind a paywall", but only if all of this is true:
    - You opened a page of the publisher that shows this very report or article, with title and
      publisher. A search result is not enough, and neither is a home page.
    - The part that would hold the number is locked.
-   - You did search for the same data in the open.
+   - At least two different searches for the same data in the open found nothing.
 4. If one of them is missing, it stays "no source found". A text that only says "a study" names no
    source that could be locked. Do not pick a locked report that might fit the topic.
+
+An example with a made-up survey. The claim is "68 percent of commuters would take the night bus". The
+locked page shows only: "Survey of 2,400 commuters in five countries, March 2025, on behalf of the
+Example Transport Council".
+
+```json
+"tried": [
+  { "query": "68 percent of commuters would take the night bus" },
+  { "query": "Example Transport Council survey 2,400 commuters five countries March 2025" }
+]
+```
+
+The verifier counts searches with different words. The same words in another order are one search.
 
 ## PDFs
 

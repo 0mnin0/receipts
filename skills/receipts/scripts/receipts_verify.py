@@ -15,7 +15,7 @@ model. This script does not trust it. It checks, without any network access:
              and the year of a past event is not hung on a claim about the present
   sums       every derived number is recomputed from quoted numbers
   status     every status has the evidence it needs, and no more than that; "behind a paywall"
-             needs the publisher's page and a search for the same data in the open
+             needs the publisher's page and two different searches for the same data in the open
   age        receipts older than --max-age days are reported
 
 What it cannot check: whether the source is right, and whether the quoted line
@@ -203,6 +203,12 @@ def _text(value):
     return value.strip() if isinstance(value, str) else ""
 
 
+def different_searches(tried):
+    """How many searches differ in their words. Order, case and punctuation do not make a new one."""
+    searches = {frozenset(re.findall(r"\w+", _text(attempt.get("query")).lower())) for attempt in tried or []}
+    return len(searches - {frozenset()})
+
+
 class Verifier:
     def __init__(self, ledger, base, text=None, pages=True, max_age=None, today=None):
         self.ledger = ledger
@@ -311,8 +317,11 @@ class Verifier:
             page = self.load(where, blocked)
             if page and not quote_check.find_quote(page["title"] + "\n" + page["text"], blocked["title"])["found"]:
                 self.add("blocked", where, 'the title "%s" is not on the saved page of the publisher' % blocked["title"])
-        if not any(_text(t.get("query")) for t in claim.get("tried") or []):
-            self.add("tried", where, 'show under "tried" that you searched for the same data in a source open to everyone')
+        searches = different_searches(claim.get("tried"))
+        if searches < 2:
+            self.add("tried", where, 'needs at least two different searches under "tried", found %d: one with the words '
+                     'of the claim, one with what the locked page shows openly, such as the number of people asked, '
+                     'the period, the countries or who commissioned it' % searches)
 
     def check_retrieved(self, where, source):
         retrieved = _parse_date(source.get("retrieved"))

@@ -1,4 +1,4 @@
-"""The status "behind a paywall": allowed only with a known source, a page that shows it and a search in the open."""
+"""The status "behind a paywall": allowed only with a known source, a page that shows it and two searches in the open."""
 
 import tempfile
 import unittest
@@ -8,7 +8,10 @@ from helpers import RENDER, TEXT, ledger, run, write, write_case
 import receipts_verify as rv
 
 LANDING = """<html><head><title>Riders survey 2025 | Example Agency</title></head><body><h1>Riders survey 2025</h1>
-<p>Published by Example Agency. The tables are for subscribers. Subscribe to read on.</p></body></html>"""
+<p>Published by Example Agency. We asked 2,400 riders in five countries in March 2025. The tables are for subscribers. Subscribe to read on.</p></body></html>"""
+
+CLAIM_SEARCH = "study riders happy 80 percent"
+PAGE_SEARCH = "Example Agency survey 2,400 riders five countries March 2025"
 
 
 def locked(**changes):
@@ -18,7 +21,8 @@ def locked(**changes):
     claim.update(
         status="behind a paywall", reason="The survey exists, but its tables are for subscribers.",
         blocked={"url": "https://example.org/riders-2025", "title": "Riders survey 2025", "publisher": "Example Agency",
-                 "retrieved": "2026-01-31", "page_file": "pages/locked.html"})
+                 "retrieved": "2026-01-31", "page_file": "pages/locked.html"},
+        tried=[{"query": CLAIM_SEARCH, "opened": ["https://example.org/news"]}, {"query": PAGE_SEARCH}])
     for key, value in changes.items():
         if value is None:
             del claim[key]
@@ -57,6 +61,26 @@ class Paywall(unittest.TestCase):
         self.assertEqual(self.check(locked(tried=None)), {"tried"})
         self.assertEqual(self.check(locked(tried=[])), {"tried"})
         self.assertEqual(self.check(locked(tried=[{"opened": ["https://example.org/riders-2025"]}])), {"tried"})
+
+    def test_one_search_is_not_enough(self):
+        one = {"query": CLAIM_SEARCH, "opened": ["https://example.org/news"]}
+        self.assertEqual(self.check(locked(tried=[one])), {"tried"})
+        for second in ({"opened": ["https://example.org/riders-2025"]}, {"query": " "}, {"query": CLAIM_SEARCH},
+                       {"query": '"80 percent" Study: riders, happy'}):
+            with self.subTest(second=second):
+                self.assertEqual(self.check(locked(tried=[one, second])), {"tried"})
+        self.assertEqual(self.check(locked(tried=[one, {"query": PAGE_SEARCH}])), set())
+
+    def test_the_message_names_both_searches(self):
+        found = rv.verify(locked(tried=[{"query": CLAIM_SEARCH}]), ".", TEXT, pages=False).findings
+        self.assertEqual(len(found), 1)
+        for part in ("at least two different searches", "found 1", "words of the claim", "locked page shows openly"):
+            self.assertIn(part, found[0]["message"])
+
+    def test_one_search_is_enough_for_no_source_found(self):
+        data = ledger()
+        self.assertEqual(len(data["claims"][3]["tried"]), 1)
+        self.assertEqual(self.check(data), set())
 
     def test_with_a_source(self):
         self.assertEqual(self.check(locked(sources=ledger()["claims"][1]["sources"])), {"evidence"})
@@ -100,7 +124,9 @@ class Paywall(unittest.TestCase):
                 "5 claims checked: 2 confirmed, 1 differ, 0 outdated, 1 behind a paywall, 0 no source found, 1 not checkable",
                 "| behind a paywall | locked: [Riders survey 2025](<https://example.org/riders-2025>), Example Agency, "
                 "page opened 2026-01-31 | - |",
-                "- #4, behind a paywall: The survey exists, but its tables are for subscribers. Tried: searched",
+                "- #4, behind a paywall: The survey exists, but its tables are for subscribers. Tried: searched "
+                "`study riders happy 80 percent`; opened <https://example.org/news>; searched `Example Agency survey 2,400 "
+                "riders five countries March 2025`.",
                 "**Behind a paywall (#4):** The source exists, but the part with the number is locked. This does not "
                 "confirm the number. If you have the document, add the file and run the check again."):
             self.assertIn(part, out)

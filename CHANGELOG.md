@@ -1,10 +1,10 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0 (2026-12-26)
 
 Ledgers from 1.0.0 still work as they are.
 
-- New status "behind a paywall": the source is known, but the part with the number is locked. It needs the publisher's page under `blocked` and a search for the same data in the open. The head line of the report counts it. Locked pages are never read by way of an archive copy, a cache, a proxy or someone else's login; `sources.md` now says so.
+- New status "behind a paywall": the source is known, but the part with the number is locked. It needs the publisher's page under `blocked` and at least two different searches for the same data in the open under `tried`: one with the words of the claim, one with what the locked page shows openly. The head line of the report counts it. Locked pages are never read by way of an archive copy, a cache, a proxy or someone else's login; `sources.md` now says so.
 - A file from the user can be a source (`"origin": "user_file"`). Quotes are matched word for word. The report shows the file name only, and "Cite as" makes up no address.
 - Page numbers for PDFs: `receipts_quote_check.py` prints "PDF page 34", the page of the file. The optional field `pdf_page` is checked by `receipts_verify.py` and shown in the report.
 - If a PDF has no text or hardly any, the scripts say that it is probably a scan, and name single pages without text. A line read on the image of a page is marked "read from a scan, check the page".

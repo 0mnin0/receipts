@@ -50,7 +50,7 @@ turns it into the report. Write it once; do not write the report by hand as well
 | `fix` | differs, outdated | The words that replace exactly the words in `claim`, in the author's style. The report puts them into the full sentence, so check that it still reads well. |
 | `sources` | confirmed, differs, outdated | At least one opened page. Must be empty for the other three. |
 | `blocked` | behind a paywall | The locked source, see below. Not allowed with any other status. |
-| `tried` | no source found, behind a paywall | `[{"query": "...", "opened": ["https://..."], "failed": ["https://..."]}]`. Shows the work, and which pages did not open. Behind a paywall, it needs at least one `query` for the same data. |
+| `tried` | no source found, behind a paywall | `[{"query": "...", "opened": ["https://..."], "failed": ["https://..."]}]`. Shows the work, and which pages did not open. Behind a paywall, it needs at least two different `query` entries, see below. |
 | `hints` | optional | What the user should know although the status stays, such as a newer figure. `text` plus all fields of a source, with its own quote. |
 | `scope_note` | optional | Why the scope matches although the verifier reports `scope`. The report prints it. Use it only if the finding is wrong, for example because the source uses two names for the same region. |
 | `derived` | if you calculated | `[{"calculation": "(6 - 4) / 4 * 100", "result": "50 percent"}]`. Every number in it must be in a quote, except 1 and 100, so it does not work with a summary. |
@@ -85,8 +85,16 @@ The status says: we know which source it is, but could not read it. It says noth
   "retrieved": "2026-01-31",
   "page_file": "pages/7.html"
 },
-"tried": [{ "query": "Example Network Agency stations 2025", "opened": ["https://example.org/news"] }]
+"tried": [
+  { "query": "network 1,200 stations end of 2025", "opened": ["https://example.org/news"] },
+  { "query": "Example Network Agency survey 85 operators 2025 stations", "opened": ["https://example.org/operators"] }
+]
 ```
+
+`tried` needs at least two different searches: one with the words of the claim, one with what the locked
+page shows openly, such as the number of people asked, the period, the countries or who commissioned the
+survey. Other order, case or punctuation does not make a different search. Why: `sources.md`, "Paywall
+or login".
 
 `url`, `title`, `publisher` and `retrieved` are needed. They come from the opened page of the
 publisher, not from a search result. `page_file` is optional: if you saved that page, name it here,
