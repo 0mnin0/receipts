@@ -10,6 +10,8 @@ says "449 million".
 
 Reads plain text and saved HTML (tags are removed first). Convert a PDF to
 text before checking it, for example with: pdftotext -layout file.pdf page.txt
+pdftotext ends every page with a form feed. If the text has them, the script also
+prints the page: "PDF page 34" is the 34th page of the file, not the printed number.
 
 Read-only: this script never writes or changes any file.
 Standard library only, Python 3.9+, no network access.
@@ -30,6 +32,8 @@ import sys
 from html.parser import HTMLParser
 
 MAX_BYTES = 40 * 1024 * 1024
+BLANK_PAGE = 5  # a PDF page with fewer words has no text of its own, at most a page number or a stamp
+SCAN = 10  # a PDF with fewer words per page is probably a scan
 CONTEXT = 90
 
 SINGLE_QUOTES = "\u2018\u2019\u201a\u201b\u2032\u00b4`"
@@ -167,6 +171,41 @@ def normalize(text):
     return normalize_with_map(text)[0].strip()
 
 
+def page_at(page_text, position):
+    """The page of the PDF at a position in its text, counted from 1, or None if the text has no page breaks."""
+    return page_text.count("\f", 0, position) + 1 if "\f" in page_text else None
+
+
+def _ranges(numbers):
+    """[1, 2, 3, 7] as "1-3, 7"."""
+    parts = []
+    for number in numbers:
+        if parts and parts[-1][1] == number - 1:
+            parts[-1][1] = number
+        else:
+            parts.append([number, number])
+    return ", ".join("%d" % a if a == b else "%d-%d" % (a, b) for a, b in parts)
+
+
+def missing_text(page_text):
+    """Why a line may be missing from the text of a PDF: it is a scan, or some pages have no text. Else None."""
+    if "\f" not in page_text:
+        return None
+    pages = page_text.split("\f")
+    if len(pages) > 1 and not pages[-1].strip():
+        pages.pop()  # the form feed after the last page
+    words = [len(page.split()) for page in pages]
+    if sum(words) < SCAN * len(pages):
+        return ("the PDF has almost no text: %d word%s on %d page%s. It is probably a scan. Look at the page as an "
+                'image; if you can read the line there, the evidence is "read", with "scan": true'
+                % (sum(words), "" if sum(words) == 1 else "s", len(pages), "" if len(pages) == 1 else "s"))
+    blank = [number for number, count in enumerate(words, start=1) if count < BLANK_PAGE]
+    if blank:
+        return "PDF page%s %s ha%s no text or hardly any. If the line should be there, look at the page as an image" % (
+            "" if len(blank) == 1 else "s", _ranges(blank), "s" if len(blank) == 1 else "ve")
+    return None
+
+
 def _cut(page, start, end):
     """Explain why the match page[start:end] is cut mid-number or mid-word, or return None."""
     first, last = page[start], page[end - 1]
@@ -221,8 +260,12 @@ def _closest(page, quote):
 
 
 def find_quote(page_text, quote):
-    """Look for a quote. Returns a dict with found, reason, position, context, closest."""
-    result = {"found": False, "reason": None, "position": None, "line": None,
+    """Look for a quote. Returns a dict with found, reason, position, context, closest.
+
+    "pdf_pages" lists every page of the PDF on which the quote stands. A quote that
+    runs across a page break counts for the page on which it starts.
+    """
+    result = {"found": False, "reason": None, "position": None, "line": None, "pdf_pages": [],
               "context": None, "closest": None, "differences": []}
     needle = normalize(quote)
     page, positions = normalize_with_map(page_text)
@@ -238,11 +281,19 @@ def find_quote(page_text, quote):
         context = ("..." if left else "") + page[left:right].strip() + ("..." if right < len(page) else "")
         if problem is None:
             origin = positions[start]
-            result.update(found=True, reason=None, position=origin,
-                          line=page_text.count("\n", 0, origin) + 1, context=context)
-            return result
-        result["context"] = context
+            number = page_at(page_text, origin)
+            if not result["found"]:
+                result.update(found=True, reason=None, position=origin,
+                              line=page_text.count("\n", 0, origin) + 1, context=context)
+            if number is None:
+                return result
+            if number not in result["pdf_pages"]:
+                result["pdf_pages"].append(number)
+        elif not result["found"]:
+            result["context"] = context
         start = page.find(needle, start + 1)
+    if result["found"]:
+        return result
     if problem:
         result["reason"] = problem
         return result
@@ -255,18 +306,26 @@ def find_quote(page_text, quote):
     return result
 
 
-def lines_with(page_text, words, limit=20):
-    """Lines of the page that contain all the words, in any case. Long lines are cut around the first word."""
+def pages_and_lines_with(page_text, words, limit=20):
+    """(page of the PDF or None, line) for lines with all the words, in any case. Long lines are cut."""
     wanted = normalize(words).lower().split()
     found = []
-    for line in page_text.split("\n"):
+    position = 0
+    for line in re.split("[\n\f]", page_text):
         plain = normalize(line)
         lower = plain.lower()
         if wanted and all(word in lower for word in wanted):
             start = max(0, lower.index(wanted[0]) - 200)
             cut = plain[start:start + 500]
-            found.append(("..." if start else "") + cut + ("..." if start + 500 < len(plain) else ""))
+            found.append((page_at(page_text, position),
+                          ("..." if start else "") + cut + ("..." if start + 500 < len(plain) else "")))
+        position += len(line) + 1
     return found[:limit]
+
+
+def lines_with(page_text, words, limit=20):
+    """Lines of the page that contain all the words, in any case. Long lines are cut around the first word."""
+    return [line for _, line in pages_and_lines_with(page_text, words, limit)]
 
 
 def main(argv=None):
@@ -288,23 +347,38 @@ def main(argv=None):
     except PageError as error:
         print("error: %s" % error, file=sys.stderr)
         return 2
+    gap = missing_text(page["text"])
     if args.find:
-        lines = lines_with(page["text"], args.find)
+        found = pages_and_lines_with(page["text"], args.find)
+        lines = [line for _, line in found]
         if args.json:
-            print(json.dumps({"page": args.page, "title": page["title"], "lines": lines}, indent=2, ensure_ascii=False))
+            data = {"page": args.page, "title": page["title"], "lines": lines}
+            if page_at(page["text"], 0):
+                data["pdf_pages"] = [number for number, _ in found]
+            if gap and not found:
+                data["note"] = gap
+            print(json.dumps(data, indent=2, ensure_ascii=False))
         else:
             print("title: %s" % (page["title"] or "-"))
-            print("\n".join("- " + line for line in lines) or "No line contains: %s" % args.find)
+            print("\n".join("- %s%s" % ("PDF page %d: " % number if number else "", line) for number, line in found)
+                  or "No line contains: %s" % args.find)
+            if gap and not found:
+                print("  note: %s" % gap)
         return 0 if lines else 1
     if not normalize(args.quote or ""):
         print("error: the quote is empty", file=sys.stderr)
         return 2
     result = find_quote(page["text"], args.quote)
     if args.json:
+        if not page_at(page["text"], 0):
+            del result["pdf_pages"]
+        if gap and not result["found"]:
+            result["note"] = gap
         result.update(page=args.page, title=page["title"], sha256=page["sha256"], page_words=page["words"])
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif result["found"]:
-        print("FOUND (line %d of the page text)" % result["line"])
+        print("FOUND (%sline %d of the page text)" % (
+            "PDF page %s; " % ", ".join(map(str, result["pdf_pages"])) if result["pdf_pages"] else "", result["line"]))
         print("  context: %s" % result["context"])
     else:
         print("NOT FOUND: %s" % result["reason"])
@@ -314,7 +388,9 @@ def main(argv=None):
             print("  closest: %s" % result["closest"])
             for change in result["differences"]:
                 print("  quote has \"%s\", page has \"%s\"" % (change["quote"], change["page"]))
-        if page["words"] < 60:
+        if gap:
+            print("  note: %s" % gap)
+        elif page["words"] < 60:
             print("  note: the page text has only %d words. It may be a cookie or error page." % page["words"])
     return 0 if result["found"] else 1
 

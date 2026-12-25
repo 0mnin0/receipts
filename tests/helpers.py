@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -88,3 +89,24 @@ def write_case(directory, data=None, text=TEXT, page=PAGE):
     write(directory, "text.md", text)
     write(directory, "pages/1.html", page)
     return write(directory, "receipts.json", json.dumps(data if data is not None else ledger(), ensure_ascii=False))
+
+
+def pdf(*pages):
+    """A small real PDF with one line of text per entry. Every page is a list of lines; an empty list is a blank page."""
+    objects = ["<< /Type /Catalog /Pages 2 0 R >>",
+               "<< /Type /Pages /Count %d /Kids [%s] >>" % (
+                   len(pages), " ".join("%d 0 R" % (4 + 2 * i) for i in range(len(pages)))),
+               "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    for number, lines in enumerate(pages):
+        text = "".join("BT /F1 11 Tf 60 %d Td (%s) Tj ET\n" % (
+            760 - 20 * i, re.sub(r"([()\\\\])", r"\\\1", line)) for i, line in enumerate(lines))
+        objects += ["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents %d 0 R "
+                    "/Resources << /Font << /F1 3 0 R >> >> >>" % (5 + 2 * number),
+                    "<< /Length %d >>\nstream\n%sendstream" % (len(text), text)]
+    out, offsets = "%PDF-1.4\n", []
+    for number, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += "%d 0 obj\n%s\nendobj\n" % (number, body)
+    table = "".join("%010d 00000 n \n" % offset for offset in offsets)
+    return ("%sxref\n0 %d\n0000000000 65535 f \n%strailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        out, len(objects) + 1, table, len(objects) + 1, len(out))).encode("latin-1")

@@ -266,7 +266,7 @@ class Verifier(unittest.TestCase):
 
     def test_headline(self):
         self.assertEqual(rv.headline(ledger()), "5 claims checked: 2 confirmed, 1 differ, 0 outdated, "
-                                                "1 no source found, 1 not checkable")
+                                                "0 behind a paywall, 1 no source found, 1 not checkable")
 
 
 class CommandLine(unittest.TestCase):
@@ -295,7 +295,8 @@ class Report(unittest.TestCase):
     def test_format(self):
         code, out, _ = self.render()
         self.assertEqual(code, 0)
-        self.assertIn("5 claims checked: 2 confirmed, 1 differ, 0 outdated, 1 no source found, 1 not checkable", out)
+        self.assertIn("5 claims checked: 2 confirmed, 1 differ, 0 outdated, 0 behind a paywall, "
+                      "1 no source found, 1 not checkable", out)
         self.assertIn("| # | claim | status | source | exact line from source | suggested fix |", out)
         self.assertIn("- Before: The network had 1,200 stations at the end of 2024.\n- After: The network had 1,140", out)
         self.assertIn('Example Agency, "Network report 2024", https://example.org/network-report (retrieved 2026-01-31)', out)
