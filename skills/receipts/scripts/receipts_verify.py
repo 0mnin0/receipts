@@ -5,7 +5,8 @@ The ledger (receipts.json, format in references/ledger.md) is written by the
 model. This script does not trust it. It checks, without any network access:
 
   coverage   every candidate claim in the text is in the ledger or set aside
-  quotes     every quote marked "checked" is word for word in the saved page
+  quotes     every quote marked "checked" is word for word in the saved page, and on the
+             page of the PDF that the ledger names
   numbers    every number in a confirmed claim is shown by a quoted line
   fixes      every number in a suggested fix, reason or hint is shown by a quoted line;
              if the source is only a summary, new numbers pass but are marked in the report
@@ -167,7 +168,7 @@ class Verifier:
         self.findings = []
         self.notes = []
         self.stats = {"quotes_checked": 0, "quotes_read": 0, "summary_only": 0, "candidates": None,
-                      "candidates_set_aside": 0}
+                      "candidates_set_aside": 0, "pdf_pages_unchecked": 0}
         self._from_summary = {}
         self._cache = {}
         self._matched = set()
@@ -323,6 +324,12 @@ class Verifier:
             self.add("date", where, "publication date %s is in the future" % published)
         evidence = source.get("evidence")
         quotes = source.get("quotes") or []
+        number = source.get("pdf_page")
+        if number is not None:
+            if not isinstance(number, int) or isinstance(number, bool) or number < 1:
+                self.add("pdf_page", where, '"pdf_page" must be a whole number, counted from 1')
+            elif evidence != "checked" or not self.pages:
+                self.stats["pdf_pages_unchecked"] += 1
         if evidence not in EVIDENCE:
             self.add("evidence", where, '"evidence" must be checked, read or summary')
             return
@@ -332,8 +339,9 @@ class Verifier:
             return
         if not quotes:
             self.add("quote", where, "needs the exact line from the page")
-        for quote in quotes:
-            self.check_quote(where, source, evidence, quote)
+        for number, quote in enumerate(quotes):
+            # the first quote is the line with the number, so "pdf_page" is its page
+            self.check_quote(where, source, evidence, quote, number == 0)
 
     def load(self, where, source):
         """The saved page of a source, or None and a finding if it cannot be read."""
@@ -349,7 +357,21 @@ class Verifier:
             return None
         return page
 
-    def check_quote(self, where, source, evidence, quote):
+    def check_pdf_page(self, where, source, pages):
+        """Compare "pdf_page" with the pages on which the quote really stands."""
+        number = source.get("pdf_page")
+        there = "PDF page %s" % ", ".join(map(str, pages))
+        if number is None:
+            if pages:
+                self.notes.append('%s: the quote stands on %s. If the text comes from a PDF, add it as "pdf_page".'
+                                  % (where, there))
+        elif not pages:
+            self.add("pdf_page", where, "the saved text has no page breaks, so the page cannot be checked. Convert the "
+                     'whole PDF with pdftotext, or leave "pdf_page" out.')
+        elif number not in pages:
+            self.add("pdf_page", where, "the quote is not on PDF page %s, but on %s" % (number, there))
+
+    def check_quote(self, where, source, evidence, quote, first=False):
         words = len(quote.split())
         if words > MAX_QUOTE_WORDS:
             self.add("quote", where, "the quote has %d words; the limit is %d" % (words, MAX_QUOTE_WORDS))
@@ -375,6 +397,8 @@ class Verifier:
         if result["found"]:
             self._matched.add((name, quote_check.normalize(quote)))
             self.stats["quotes_checked"] = len(self._matched)
+            if first:
+                self.check_pdf_page(where, source, result["pdf_pages"])
         else:
             message = 'quote not on the page: "%s" (%s)' % (quote, result["reason"])
             if result["closest"]:
@@ -584,6 +608,9 @@ def summary_line(result):
         parts = ["quotes not compared with their pages"]
     if result.stats["quotes_read"]:
         parts.append("%d read on the page but not matched by script" % result.stats["quotes_read"])
+    unchecked = result.stats["pdf_pages_unchecked"]
+    if unchecked:
+        parts.append("%d PDF page number%s not checked" % (unchecked, "" if unchecked == 1 else "s"))
     if result.stats["candidates"] is not None and not any(f["code"] == "coverage" for f in result.findings):
         total, aside = result.stats["candidates"], result.stats["candidates_set_aside"]
         parts.append("all %d hits of the extractor accounted for (%d in claims, %d set aside)" % (

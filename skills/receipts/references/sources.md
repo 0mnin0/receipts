@@ -72,7 +72,7 @@ is not the user's own, to read a page that is locked. If the user has the docume
 | Error or timeout | Try once more after a pause, then look for another official address. |
 | Your own network or settings block the site | This is no paywall. Do not retry. Look for the number elsewhere, and tell the user which site was blocked. |
 | Page is empty or a cookie notice | The page is built with JavaScript. Look for a data download, an API address or a PDF of the same publisher. |
-| PDF | Download it and convert it: `pdftotext -layout file.pdf page.txt`. Without that tool, read the PDF directly and set the evidence to `read`. |
+| PDF | See "PDFs" below. |
 | Page was deleted or changed | An archive copy is usable. Give the archive address and the date of the copy. Never use one for a page that is locked. |
 
 ## Paywall or login
@@ -87,6 +87,16 @@ is not the user's own, to read a page that is locked. If the user has the docume
    - You did search for the same data in the open.
 4. If one of them is missing, it stays "no source found". A text that only says "a study" names no
    source that could be locked. Do not pick a locked report that might fit the topic.
+
+## PDFs
+
+Download it and convert the whole file: `pdftotext -layout file.pdf page.txt`. Without that tool, read
+the PDF directly and set the evidence to `read`.
+
+`receipts_quote_check.py` then prints the page with every line it finds. Put it into the ledger as
+`pdf_page`. It is the page of the file, so the report always says "PDF page 34". The number printed on
+the page can differ, because covers and contents pages count too. A text made from a part of the file
+(`pdftotext -f 30 -l 40`) counts from 1 again and gives the wrong page.
 
 ## A file from the user
 

@@ -65,7 +65,7 @@ extractor reports hidden HTML comments, tell the user; they show up when raw tex
 | Claude app | Web fetch puts the page text into the conversation. Quote from there. | `read` |
 | Only a summary comes back | No quote. | `summary` |
 
-To find the line on a saved page:
+To find the line on a saved page, or in a converted PDF together with its page for `pdf_page`:
 
 ```
 python3 "<skill-folder>/scripts/receipts_quote_check.py" pages/1.html --find "unemployment rate"

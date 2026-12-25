@@ -10,6 +10,8 @@ says "449 million".
 
 Reads plain text and saved HTML (tags are removed first). Convert a PDF to
 text before checking it, for example with: pdftotext -layout file.pdf page.txt
+pdftotext ends every page with a form feed. If the text has them, the script also
+prints the page: "PDF page 34" is the 34th page of the file, not the printed number.
 
 Read-only: this script never writes or changes any file.
 Standard library only, Python 3.9+, no network access.
@@ -167,6 +169,11 @@ def normalize(text):
     return normalize_with_map(text)[0].strip()
 
 
+def page_at(page_text, position):
+    """The page of the PDF at a position in its text, counted from 1, or None if the text has no page breaks."""
+    return page_text.count("\f", 0, position) + 1 if "\f" in page_text else None
+
+
 def _cut(page, start, end):
     """Explain why the match page[start:end] is cut mid-number or mid-word, or return None."""
     first, last = page[start], page[end - 1]
@@ -221,8 +228,12 @@ def _closest(page, quote):
 
 
 def find_quote(page_text, quote):
-    """Look for a quote. Returns a dict with found, reason, position, context, closest."""
-    result = {"found": False, "reason": None, "position": None, "line": None,
+    """Look for a quote. Returns a dict with found, reason, position, context, closest.
+
+    "pdf_pages" lists every page of the PDF on which the quote stands. A quote that
+    runs across a page break counts for the page on which it starts.
+    """
+    result = {"found": False, "reason": None, "position": None, "line": None, "pdf_pages": [],
               "context": None, "closest": None, "differences": []}
     needle = normalize(quote)
     page, positions = normalize_with_map(page_text)
@@ -238,11 +249,19 @@ def find_quote(page_text, quote):
         context = ("..." if left else "") + page[left:right].strip() + ("..." if right < len(page) else "")
         if problem is None:
             origin = positions[start]
-            result.update(found=True, reason=None, position=origin,
-                          line=page_text.count("\n", 0, origin) + 1, context=context)
-            return result
-        result["context"] = context
+            number = page_at(page_text, origin)
+            if not result["found"]:
+                result.update(found=True, reason=None, position=origin,
+                              line=page_text.count("\n", 0, origin) + 1, context=context)
+            if number is None:
+                return result
+            if number not in result["pdf_pages"]:
+                result["pdf_pages"].append(number)
+        elif not result["found"]:
+            result["context"] = context
         start = page.find(needle, start + 1)
+    if result["found"]:
+        return result
     if problem:
         result["reason"] = problem
         return result
@@ -255,18 +274,26 @@ def find_quote(page_text, quote):
     return result
 
 
-def lines_with(page_text, words, limit=20):
-    """Lines of the page that contain all the words, in any case. Long lines are cut around the first word."""
+def pages_and_lines_with(page_text, words, limit=20):
+    """(page of the PDF or None, line) for lines with all the words, in any case. Long lines are cut."""
     wanted = normalize(words).lower().split()
     found = []
-    for line in page_text.split("\n"):
+    position = 0
+    for line in re.split("[\n\f]", page_text):
         plain = normalize(line)
         lower = plain.lower()
         if wanted and all(word in lower for word in wanted):
             start = max(0, lower.index(wanted[0]) - 200)
             cut = plain[start:start + 500]
-            found.append(("..." if start else "") + cut + ("..." if start + 500 < len(plain) else ""))
+            found.append((page_at(page_text, position),
+                          ("..." if start else "") + cut + ("..." if start + 500 < len(plain) else "")))
+        position += len(line) + 1
     return found[:limit]
+
+
+def lines_with(page_text, words, limit=20):
+    """Lines of the page that contain all the words, in any case. Long lines are cut around the first word."""
+    return [line for _, line in pages_and_lines_with(page_text, words, limit)]
 
 
 def main(argv=None):
@@ -289,22 +316,30 @@ def main(argv=None):
         print("error: %s" % error, file=sys.stderr)
         return 2
     if args.find:
-        lines = lines_with(page["text"], args.find)
+        found = pages_and_lines_with(page["text"], args.find)
+        lines = [line for _, line in found]
         if args.json:
-            print(json.dumps({"page": args.page, "title": page["title"], "lines": lines}, indent=2, ensure_ascii=False))
+            data = {"page": args.page, "title": page["title"], "lines": lines}
+            if page_at(page["text"], 0):
+                data["pdf_pages"] = [number for number, _ in found]
+            print(json.dumps(data, indent=2, ensure_ascii=False))
         else:
             print("title: %s" % (page["title"] or "-"))
-            print("\n".join("- " + line for line in lines) or "No line contains: %s" % args.find)
+            print("\n".join("- %s%s" % ("PDF page %d: " % number if number else "", line) for number, line in found)
+                  or "No line contains: %s" % args.find)
         return 0 if lines else 1
     if not normalize(args.quote or ""):
         print("error: the quote is empty", file=sys.stderr)
         return 2
     result = find_quote(page["text"], args.quote)
     if args.json:
+        if not page_at(page["text"], 0):
+            del result["pdf_pages"]
         result.update(page=args.page, title=page["title"], sha256=page["sha256"], page_words=page["words"])
         print(json.dumps(result, indent=2, ensure_ascii=False))
     elif result["found"]:
-        print("FOUND (line %d of the page text)" % result["line"])
+        print("FOUND (%sline %d of the page text)" % (
+            "PDF page %s; " % ", ".join(map(str, result["pdf_pages"])) if result["pdf_pages"] else "", result["line"]))
         print("  context: %s" % result["context"])
     else:
         print("NOT FOUND: %s" % result["reason"])

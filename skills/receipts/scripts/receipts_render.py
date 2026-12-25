@@ -48,17 +48,26 @@ def key(source):
     return rv.bare_name(source["file_name"]) if rv.is_user_file(source) else source["url"]
 
 
-def cite(source):
+def cite(source, pages=()):
+    """The line to copy. pages: the pages of the PDF that are quoted, in the numbering of the file."""
     parts = []
     if source.get("publisher"):
         parts.append(source["publisher"].strip().rstrip("."))
     parts.append('"%s"' % source["title"].strip())
+    published = str(source.get("published") or "").strip()
+    if rv.is_user_file(source):
+        published = "".join(re.findall(r"\d{4}", published)[:1])
+    if published:
+        parts.append(published)
+    if pages:
+        parts.append("PDF page%s %s" % ("" if len(pages) == 1 else "s", ", ".join(map(str, sorted(pages)))))
     if rv.is_user_file(source):  # no address is known, and none is made up
-        year = re.search(r"\d{4}", str(source.get("published") or ""))
-        return ", ".join(parts + ([year.group(0)] if year else []))
-    if source.get("published"):
-        parts.append(str(source["published"]).strip())
+        return ", ".join(parts)
     return "%s, %s (retrieved %s)" % (", ".join(parts), source["url"].strip(), source["retrieved"])
+
+
+def pdf_page(source):
+    return "PDF page %s" % source["pdf_page"] if source.get("pdf_page") else ""
 
 
 def link(source):
@@ -69,9 +78,10 @@ def link(source):
 
 
 def source_cell(claim):
-    lines = ["%s, %s %s, %s" % (link(source), "opened" if rv.is_user_file(source) else "retrieved",
-                                source["retrieved"], source["rank"])
-             for source in claim.get("sources") or []]
+    lines = [", ".join(filter(None, (
+        link(source), pdf_page(source),
+        "%s %s" % ("opened" if rv.is_user_file(source) else "retrieved", source["retrieved"]), source["rank"])))
+        for source in claim.get("sources") or []]
     if claim["status"] == rv.PAYWALL:
         blocked = claim["blocked"]
         lines.append("locked: %s, %s, page opened %s%s" % (
@@ -182,7 +192,7 @@ def render_md(ledger, result, text=None):
         for hint in claim.get("hints") or []:
             quotes = " ".join('"%s"' % " ".join(q.split()) for q in hint.get("quotes") or [])
             notes.append("- #%d: %s Source: %s%s" % (
-                claim["id"], " ".join(hint["text"].split()), link(hint),
+                claim["id"], " ".join(hint["text"].split()), ", ".join(filter(None, (link(hint), pdf_page(hint)))),
                 ": " + quotes if quotes else bracket(result.summary_mark(hint, "text") or "summary only")))
     if notes:
         out += ["", "## Good to know", ""] + notes
@@ -205,13 +215,14 @@ def render_md(ledger, result, text=None):
         out += ["", "## Not checked in this pass", ""]
         out += ["- %s" % " ".join(e.get("text", "").split()) for e in ledger["later"]]
     out += set_aside(ledger)
-    cited = {}
-    for claim in claims:
-        for source in claim.get("sources") or []:
-            line = cite(source)
-            if len(line) > len(cited.get(key(source), "")):
-                cited[key(source)] = line
-    lines = list(cited.values())
+    cited, pages = {}, {}
+    for source in [s for c in claims for s in c.get("sources") or []]:
+        name = key(source)
+        if name not in cited or len(cite(source)) > len(cite(cited[name])):
+            cited[name] = source  # the entry that says most about the same source
+        if source.get("pdf_page"):
+            pages.setdefault(name, set()).add(source["pdf_page"])
+    lines = [cite(source, pages.get(name, ())) for name, source in cited.items()]
     if lines:
         out += ["", "## Cite as", "", "```text"] + lines + ["```"]
     out += ["", CLOSING % ledger.get("checked_on", "[DATE]")]

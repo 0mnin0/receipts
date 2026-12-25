@@ -66,6 +66,7 @@ turns it into the report. Write it once; do not write the report by hand as well
 | `evidence` | always | `checked`: quote matched against the saved page. `read`: you saw the page text itself, but there is no file. `summary`: a tool only told you about the page, see below. |
 | `quotes` | checked, read | Exact lines, 25 words each at most. The first is the line with the number. Add a second one for year, unit or region if the first does not show it. |
 | `page_file` | checked | Saved page, relative to the ledger. HTML or text. |
+| `pdf_page` | optional, for a PDF | The page with the first quote, as `receipts_quote_check.py` prints it: the page of the file, counted from 1, not the printed number. For a line on another page, add a second entry for the same source. |
 | `publisher`, `published`, `page_sha256` | optional | For the citation, and to notice a changed file. `published` is the date of the release or, on pages that are updated, of the last update. |
 
 ## Behind a paywall
@@ -163,6 +164,7 @@ other one a past event, it also reports that year as wrong `context`. In between
 | `context` | The sentence gives a year that counts for this claim, but got lost when it was split. Or the `context` holds the year of another claim. | Add those words as `context`, or take them out. |
 | `set_aside` | The passage is too short to be unique. | Copy more of the sentence. |
 | `blocked` | The locked source is not named in full, its title is not on the saved page, or the field stands with another status. | Complete it from the publisher's page. If there is no such page: "no source found". |
+| `pdf_page` | The first quote is not on that page of the PDF, or the saved text has no page breaks. If the line is on several pages, each of them is right. | Take the number the script names. Convert the whole PDF, not a part of it. |
 | `sum` | A calculation is wrong or uses unquoted numbers. | Correct it. |
 | `evidence`, `tried`, `reason`, `fix`, `hint`, `source`, `page`, `date`, `status`, `id`, `limit` | Something required is missing or does not fit the status. | Complete it. |
 | `age` | Retrieved longer ago than `--max-age`. | Open the page again. |

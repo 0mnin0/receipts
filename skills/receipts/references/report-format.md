@@ -6,7 +6,8 @@ order, and add the line "No script has checked the quotes in this report."
 1. **Head line**, always in this form, with zeros:
    `N claims checked: X confirmed, Y differ, Z outdated, U behind a paywall, W no source found, V not checkable`
 2. **What the script checked:** how many quotes it matched, how many hits of the extractor are in
-   claims or set aside, and how many claims rest on a summary or only on a secondary source.
+   claims or set aside, and how many claims rest on a summary or only on a secondary source. It also
+   says if the page numbers of PDFs were not checked.
    If findings are still open (`--allow-unverified`), this line says how many, and a list names each
    one with claim, code and message.
 3. **Table** with these six columns:
@@ -18,7 +19,8 @@ order, and add the line "No script has checked the quotes in this report."
    - claim: exactly as in the text; words taken from elsewhere in the text stand in brackets first
    - status: one of the six; with " (summary only)" if no page text was available, for example
      "differs (summary only)"
-   - source: title, URL, retrieval date, primary or secondary; for "behind a paywall" the word
+   - source: title, URL, retrieval date, primary or secondary; for a PDF also "PDF page 34", which is
+     the page of the file and not the printed number, so always with the word "PDF"; for "behind a paywall" the word
      "locked", then title, URL, publisher and the date the page was opened; for a file from the user
      its title and name, never its folder, with "(from a file you supplied)"
    - suggested fix: new numbers that only a summary shows are marked behind the fix, as in
@@ -35,7 +37,8 @@ order, and add the line "No script has checked the quotes in this report."
 8. **Cite as:** all lines together, ready to copy, one per source behind a status. Hints carry their
    own link and are not repeated here. A locked source is not cited, because nobody has read it:
    `Publisher, "Title", date, URL (retrieved YYYY-MM-DD)`
-   A file from the user has no address, and none is made up: `Publisher, "Title", year`
+   With a PDF, the page stands before the URL: `..., PDF page 34, URL (...)`. A file from the user has
+   no address, and none is made up: `Publisher, "Title", year, PDF page 34`
 9. **Last line:** `Checked on [DATE]. Sources can change; open the links before you publish.`
 
 After the report, say in one or two sentences what matters most, and offer to apply the fixes.
